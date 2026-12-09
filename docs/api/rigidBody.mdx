@@ -19,11 +19,26 @@ id: RigidBody
 
 ### nil AddTorque(Vec3 torque) {#nil-AddTorque-Vec3-torque}
 
+### nil AddForceAtPoint(Vec3 atPointM, Vec3 force) {#nil-AddForceAtPoint-Vec3-atPointM-Vec3-force}
+Applies a force (Newtons, world) at a world-space point in meters for one fixed update of physics, like AddForce: pushes the body and, when the point is not in line with the centre of mass, turns it too (a thruster on one side). A force smaller than a thousandth of the body's mass in Newtons is ignored.
+
+### nil AddVelocity(Vec3 velocity) {#nil-AddVelocity-Vec3-velocity}
+Adds to the body's velocity at once, in meters per second, ignoring mass (world). The same as rb.velocity = rb.velocity + v, and it wakes the body.
+
+### nil AddAngularVelocity(Vec3 angularVelocity) {#nil-AddAngularVelocity-Vec3-angularVelocity}
+Adds to the body's angular velocity at once, in degrees per second, ignoring inertia. About the body's own axes and in the same sense as angularVelocity. NaN or infinity raises an error.
+
 ### nil AddAcceleration(Vec3 acceleration) {#nil-AddAcceleration-Vec3-acceleration}
 
 ### nil AddAngularAcceleration(Vec3 acceleration) {#nil-AddAngularAcceleration-Vec3-acceleration}
 
 ### PhysSimEvent[] GetCollisions(PhysSimEventType? eventType) {#PhysSimEvent-GetCollisions-PhysSimEventType-eventType}
+
+### table[] GetContacts() {#table-GetContacts}
+Server. The contacts this body had in the last update of the physics solver, for debug drawing and for looking at what holds or pushes a body: an array of &#123; point : Vec3 (on the body, world, meters), normal : Vec3 (unit, out of the body into what it touches), depth : number (overlap in meters when the update began; negative = a gap: found ahead, not touching yet), impulse : number (N s the contact pushed with over the update; 0 = it did not push; times 60 is roughly the force in N), friction : Vec3 (N s on the body, world, of the update's last sim step), kind : 'plane' | 'surface' | 'sphere' | 'body' (flat terrain given as a plane, terrain that is not flat at its real surface, terrain as the sphere of a voxel, another rigid body) &#125;. Empty for a body that is asleep or anchored, and with the old step (Phys/Sim/Solver 0).
+
+### table[] GetCollisionPrimitives(boolean? terminalOnly, boolean? worldSpace) {#table-GetCollisionPrimitives-boolean-terminalOnly-boolean-worldSpace}
+Server. Returns the collision representation the physics engine tests for this body, for debug drawing: an array of &#123; type = 'sphere' | 'capsule', a : Vec3, b : Vec3, radius : number, level : integer, terminal : boolean &#125; in meters. A capsule runs from a to b; a sphere has a == b. level is the depth in the collision hierarchy, negative for the bounding volume above it. terminalOnly (default true) returns only the leaf primitives, which are the ones that decide a contact. worldSpace (default false) returns world positions instead of positions relative to the object's transform. Empty until the body has been set up by the simulation.
 
 ## Properties
 
@@ -65,5 +80,26 @@ id: RigidBody
 
 ### Vec3 centerOfMass {#Vec3-centerOfMass}
 
+### boolean centerOfMassByObject {#boolean-centerOfMassByObject}
+If true (the default), the center of mass is the one counted from the object's voxels and follows them. Setting centerOfMass makes it false; setting it true puts the counted one back.
+
 ### number gravityScale {#number-gravityScale}
+
+### number friction {#number-friction}
+Friction of this body, 0 = ice, about 0.5 = stone, 1 and more = rubber. By default it comes from the body's physics material; setting it overrides that for this body, and setting a negative value goes back to the material. Reads as the value in use (-1 while it is from the material and the simulation has not made the body yet). Two bodies in contact use the geometric mean of their frictions; terrain has its own material's value (0.85, stone). Used by the new solver step only.
+
+### number restitution {#number-restitution}
+Bounciness of this body, 0 = no bounce to 1 = bounces back to the height it fell from. By default it comes from the body's physics material; setting it overrides that for this body, and setting a negative value goes back to the material. Reads as the value in use (-1 while it is from the material and the simulation has not made the body yet). Two bodies in contact use the larger of their two values; terrain has its own material's value (0.3, stone). A contact slower than 1 m/s does not bounce. Used by the new solver step only.
+
+### number rollingResistance {#number-rollingResistance}
+How much the body resists rolling, 0 = rolls for ever. The same number resists a round body spinning in place on what it stands on (a ball of radius r slows by 2.5 times this times gravity / r). About 0.01 to 0.05 is a ball on hard ground, 0.2 a ball in sand. A freely rolling ball slows by 5/7 of this times gravity (0.05: 0.35 m/s2). By default it comes from the body's physics material (its rolling friction); setting it overrides that for this body, and setting a negative value goes back to the material. Reads as the value in use (-1 while it is from the material and the simulation has not made the body yet). Two bodies in contact use the larger of their two values; terrain has its own material's value (0.01, stone). Bodies that do not roll (a resting box) are not affected. Used by the new solver step only.
+
+### number linearDamping {#number-linearDamping}
+Slows the body's travel wherever it is, like air: the part of its speed lost per second (1 = down to 37% in a second). 0 (default) = none. A falling body ends at gravity / linearDamping. Used by the new solver step only.
+
+### number angularDamping {#number-angularDamping}
+Slows the body's spin wherever it is: the part of its angular velocity lost per second (1 = down to 37% in a second). Default 0.05, as in air: half of a spin is gone after 14 seconds. 0 = none. Used by the new solver step only.
+
+### boolean anchored {#boolean-anchored}
+Holds the body in place. While true the body does not move at all: it is not simulated, its velocity is zero, and gravity, forces and impulses do nothing. Other bodies still collide with it, as with something fixed, and may rest and sleep on it. Can be switched at any time; switching wakes the bodies touching it, and releasing it lets it fall from rest. Moving the object from Lua while anchored moves it without pushing others along. Works with the new solver step.
 

@@ -1,0 +1,157 @@
+---
+title: Joint
+id: Joint
+---
+`Client`
+`Server`
+
+## Metamethods
+
+### boolean __eq(Joint a, Joint b) {#boolean-eq-Joint-a-Joint-b}
+True if both reference the same instance.
+
+## Methods
+
+### nil SetMode(string axis, string mode, number a?, number b?) {#nil-SetMode-string-axis-string-mode-number-a-number-b}
+What the joint allows along one of its axes. axis: 'x', 'y', 'z' (slides, metres), 'twist' (turn about the x axis, degrees, within -180..180) or 'swing' (the x axis leaning away). mode: 'locked', 'free' or 'limited'. With 'limited', a and b are min and max; for 'swing' they are the cone's angles about the joint's y and z (one number: a round cone).
+
+### string, number, number GetMode(string axis) {#string-number-number-GetMode-string-axis}
+mode, a, b as given to SetMode.
+
+### nil SetSpring(string axis, number hertz, number damping?, number target?, number target2?) {#nil-SetSpring-string-axis-number-hertz-number-damping-number-target-number-target2}
+A spring along 'x', 'y', 'z', about 'twist', or on the 'swing', pulling to target (default 0). For 'swing' the target is a direction, given as two angles (target, target2: about the joint's y and about its z, as SetSwingTarget): the spring turns the joint's x axis there the shortest way and holds it, which is how a limb of a ragdoll keeps a pose. hertz is how fast it swings (0 = off), damping how soon it stops (1 = without swinging, default). Stiff and damped it is a servo that holds a position. Not on a locked axis.
+
+### number, number, number GetSpring(string axis) {#number-number-number-GetSpring-string-axis}
+hertz, damping, target.
+
+### nil SetSpringStiffness(string axis, number stiffness, number damping?, number target?, number target2?) {#nil-SetSpringStiffness-string-axis-number-stiffness-number-damping-number-target-number-target2}
+The spring in real units, in place of SetSpring's frequency: stiffness in N per metre for 'x', 'y', 'z', in N m per radian for 'twist' and 'swing'; damping in N s per metre or N m s per radian (0 = none; 2 * sqrt(stiffness * mass carried) settles without swinging). It gives by load / stiffness whatever it carries, which a frequency does not: use it for a suspension (stiffness = weight on the wheel / how far it should sink) and for a pose that has to be hit. Targets as in SetSpring, in metres or degrees.
+
+### number, number GetSpringStiffness(string axis) {#number-number-GetSpringStiffness-string-axis}
+stiffness, damping in real units; 0 while the spring is given as a frequency.
+
+### nil SetMotor(string axis, number speed, number maxForce) {#nil-SetMotor-string-axis-number-speed-number-maxForce}
+A motor along 'x', 'y', 'z' (m/s, N) or about 'twist' (deg/s, N m): brings the speed to `speed` with at most maxForce. Speed 0 is a brake; maxForce 0 = off. Not on a locked axis. NaN or infinity raises an error, as in every Joint setter. For 'swing' (deg/s, N m) it turns the joint's x axis to the swing target at that speed and holds it there; speed 0 is a brake wherever it points, which makes a limp joint stiff.
+
+### nil SetSwingTarget(number aboutY, number aboutZ) {#nil-SetSwingTarget-number-aboutY-number-aboutZ}
+Where the swing spring and the swing motor turn the joint's x axis to: the direction the base's x axis has after a turn about the joint's y and about its z, in degrees (the two together are one turn about an axis across x). 0, 0 = where the joint was bound.
+
+### number, number GetSwingTarget() {#number-number-GetSwingTarget}
+aboutY, aboutZ in degrees.
+
+### nil SetSwingTargetDirection(Vec3 direction) {#nil-SetSwingTargetDirection-Vec3-direction}
+The swing target from a direction in the world: the joint's x axis on this object is to point there (aiming a turret, an arm reaching for a point). Worked out against the other object as it is now, so call it again when that turns.
+
+### number, number GetMotor(string axis) {#number-number-GetMotor-string-axis}
+speed, maxForce.
+
+### nil SetDistance(number min?, number max?) {#nil-SetDistance-number-min-number-max}
+Keeps the two anchors between min and max metres apart: a rope is (0, length), a rod (length) alone. Usually with all slides free. No arguments: off.
+
+### boolean, number, number GetDistance() {#boolean-number-number-GetDistance}
+on, min, max.
+
+### number GetPosition(string axis) {#number-GetPosition-string-axis}
+Where the joint is now: 'x', 'y', 'z' in metres, 'twist' and 'swing' in degrees ('swingY', 'swingZ': the swing as the two angles of SetSwingTarget), 'distance' between the anchors in metres.
+
+### nil SetFixed() {#nil-SetFixed}
+Preset: everything locked, a weld (the default).
+
+### nil SetHinge() {#nil-SetHinge}
+Preset: twist free, the rest locked: a door, a wheel without suspension.
+
+### nil SetBall() {#nil-SetBall}
+Preset: twist and swing free, slides locked: a ball joint.
+
+### nil SetSlider() {#nil-SetSlider}
+Preset: slide 'x' free, the rest locked.
+
+### nil SetWheel(number hertz?, number damping?, number travel?) {#nil-SetWheel-number-hertz-number-damping-number-travel}
+Preset: twist free, slide 'y' limited to +-travel metres (default 0.15) on a spring (default 3 Hz, damping 0.7): a wheel on a suspension. Drive it with SetMotor('twist', ...).
+
+### nil Rebind() {#nil-Rebind}
+Takes the joint's place on the other object again from where the two objects are now.
+
+## Properties
+
+### boolean active {#boolean-active}
+Get/Set whether the component is active
+
+### boolean activeInHierarchy {#boolean-activeInHierarchy}
+Get whether the component is active in hierarchy
+
+### Object object {#Object-object}
+Get the object this component is attached to
+
+### Object obj {#Object-obj}
+Get the object this component is attached to
+
+### boolean isDestroyed {#boolean-isDestroyed}
+Get whether the component is destroyed
+
+### string type {#string-type}
+Get the type name of the component
+
+### boolean onePerObject {#boolean-onePerObject}
+Whether this component type is limited to a single instance per object
+
+### Object other {#Object-other}
+The object this one is held to (the base), or nil for the world. The joint's axes stay fixed in it: of a wheel on a car the joint is on the wheel and the car is `other`. Setting it binds the joint again where the two objects are then.
+
+### Vec3 anchor {#Vec3-anchor}
+Where the joint is, in this object's own frame.
+
+### Vec3 axis {#Vec3-axis}
+The joint's x axis in this object's own frame (default 1,0,0): twist is the turn about it, slide 'x' is along it, swing is it leaning away.
+
+### Vec3 axisY {#Vec3-axisY}
+The joint's y axis in this object's own frame (default 0,1,0; made square to `axis`). z is across both.
+
+### number steer {#number-steer}
+Degrees. Turns the joint's axes on the other object about the joint's own y axis, without binding again: of a wheel (SetWheel: axle = x, suspension = y) it is the steering angle. Set it every frame from input; change it gradually (a jump is pulled in over a few physics steps and jolts the wheel).
+
+### Vec3 otherAnchor {#Vec3-otherAnchor}
+Where the joint is on the other object, in its frame (in the world if there is none). Taken by itself from where the two objects are when the joint is bound; set it by hand when the two ends are apart, as of a rope (SetDistance). Rebind() takes it again.
+
+### boolean enabled {#boolean-enabled}
+Off: the joint holds nothing. Setting it true also mends a broken joint.
+
+### boolean collide {#boolean-collide}
+Whether the two objects collide with each other. Default false.
+
+### number breakForce {#number-breakForce}
+N. Carrying more than this in any sim step the joint breaks: `broken` becomes true, `enabled` false, events.jointBreak and `onBreak` fire. 0 (default) = never.
+
+### number breakTorque {#number-breakTorque}
+N m, the same for the turning force it carries. 0 = never.
+
+### boolean broken {#boolean-broken}
+The joint broke under its load.
+
+### boolean removeOnBreak {#boolean-removeOnBreak}
+What happens to a joint that breaks. false (default): it stays on the object, disabled, with all its settings, and `enabled = true` joins the two objects again. true: the component is removed after its break event.
+
+### number load {#number-load}
+How close the joint came to breaking in the last physics update: the largest force and torque it carried against breakForce and breakTorque, 1 = at the limit. 0 without limits. For creaking before it snaps.
+
+### fun onBreak {#fun-onBreak}
+Called once when this joint breaks: function(joint, info), info as in events.jointBreak. Server. Kept in Lua, so set it again after a Lua reset (in Start).
+
+### Vec3 force {#Vec3-force}
+N, world: what the joint pushed this object with in the last physics step.
+
+### Vec3 torque {#Vec3-torque}
+N m, world: the turning force it put on this object.
+
+### Vec3 anchorWorld {#Vec3-anchorWorld}
+Where the joint is on this object now, world.
+
+### Vec3 axisWorld {#Vec3-axisWorld}
+The joint's x axis now, world (it belongs to `other`).
+
+### Vec3 axisYWorld {#Vec3-axisYWorld}
+The joint's y axis now, world.
+
+### Vec3 otherAnchorWorld {#Vec3-otherAnchorWorld}
+Where the joint is on the other object now, world. The same place as anchorWorld unless a slide is free or limited, the joint is a rope, or it is being pulled open.
+

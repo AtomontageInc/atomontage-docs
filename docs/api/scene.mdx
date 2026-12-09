@@ -69,6 +69,12 @@ Flags the object for deletion. The object will not actually be destroyed until t
 ### table[] GetPointLights() {#table-GetPointLights}
 Returns the PointLight components active in the hierarchy as &#123;objectId, pos, color, intensity, radius, inner, falloff, remote&#125;, world space. On a client it includes the server's lights (remote = true, objectId names the server object).
 
+### table GetParticleStats() {#table-GetParticleStats}
+Particle counts in this scene: &#123;systems, remoteSystems, particles, remoteParticles&#125;. remote = copies of the server's Particles components, simulated on this client.
+
+### table[] GetParticleSystems() {#table-GetParticleSystems}
+The Particles components active in the hierarchy as &#123;objectId, pos, rot, shapes, remote&#125;, world space; shapes = the emit cones in use, &#123;direction (world, unit), spreadAngle, neckRadius, spreadNeck, shape, shapeRadius, shapeSize, shapeThickness, shapeOutward, own&#125;. On a client it includes the server's (remote = true, objectId names the server object).
+
 ### table[] GetMissingAssetRefs() {#table-GetMissingAssetRefs}
 
 ### Object CloneObject(Object obj) {#Object-CloneObject-Object-obj}
@@ -100,6 +106,9 @@ Makes the given camera the active view.
 ### VoxelDB? GetVoxelDB(string name) {#VoxelDB-GetVoxelDB-string-name}
 
 ### nil ClearNormals(VoxelData vd) {#nil-ClearNormals-VoxelData-vd}
+
+### nil SetVoxelRemovalInterest(table? interest) {#nil-SetVoxelRemovalInterest-table-interest}
+Low-level engine side of events.voxelsRemoved, which keeps it in sync with its listeners - use that event, not this. interest = &#123;objects = Object[]?, shape = boolean?&#125;: removals from these objects (nil = every object, the object holding the static VoxelData stands for the terrain) are counted and reported with per-material volumes, and with the op shape when asked for; nil = nothing is counted. Server-side (bound on ServerScene).
 
 ### boolean IsNameValid(string name) {#boolean-IsNameValid-string-name}
 
@@ -142,6 +151,15 @@ All times are in microseconds (may come back as comma-formatted strings — pars
 ## Properties
 
 ### boolean simulationPaused {#boolean-simulationPaused}
+
+### string smoothing {#string-smoothing}
+The montage's default for smooth voxels: 'default' (nothing set: every client's own settings decide), 'off' or 'on'. Every voxel object whose VoxelData.smoothing is 'default' follows it. Set it on the server, usually in a script's Start: it is sent to every client and is not saved with the scene. A client can read it. A client may still switch smooth voxels on or off for all objects in its own settings.
+
+### table smoothingLook {#table-smoothingLook}
+The montage's look of smooth voxels, or nil for none: the same table as VoxelData.smoothingLook (geometry, blendNormals, blendColour, sharpEdges, sharpGrooves, removeSpecks, normalPasses, colourPasses; a value left out takes its default). Used by every object that is smooth and has no look of its own. Set it on the server; sent to every client, not saved.
+
+### boolean allowSleeping {#boolean-allowSleeping}
+Whether rigid bodies may fall asleep. false keeps every rigid body awake and wakes the sleeping ones (for measuring). Not saved; true at every start.
 
 ### number simulationSpeed {#number-simulationSpeed}
 

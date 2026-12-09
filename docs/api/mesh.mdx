@@ -17,7 +17,37 @@ id: Mesh
 
 ### integer AddVertex(Vec3 pos, Color color) {#integer-AddVertex-Vec3-pos-Color-color}
 
+### integer AddVertex(Vec3 pos, Vec2 uv, Color color, Vec3 normal) {#integer-AddVertex-Vec3-pos-Vec2-uv-Color-color-Vec3-normal}
+Adds a vertex with UV, color and normal (local to the object). The other forms give the normal (0, 1, 0). Only lit materials read it ('vertex-color-lit': Vec3(0, 0, 0) takes every point light at full strength, for lines and points). Returns its index.
+
 ### nil AddIndex(integer a, integer? b, integer? c) {#nil-AddIndex-integer-a-integer-b-integer-c}
+
+### nil AddLines(Vec3[] points, Color|Color[] color, Vec3? origin, number? scale) {#nil-AddLines-Vec3-points-ColorColor-color-Vec3-origin-number-scale}
+Adds separate lines in one call: the points are taken in pairs (1-2, 3-4, ...), each placed at origin + point * scale (origin (0, 0, 0) and scale 1 when left out). color is one colour, or a table with one per point. For a mesh with the Lines topology. Keep a table of points for a shape drawn many times and pass where and how big each copy is: far cheaper than AddVertex and AddIndex per line.
+
+### nil AddPolyline(Vec3[] points, Color|Color[] color, boolean? closed, Vec3? origin, number? scale) {#nil-AddPolyline-Vec3-points-ColorColor-color-boolean-closed-Vec3-origin-number-scale}
+Adds one line through all the points in order, back to the first one when closed is true; each point placed at origin + point * scale. For a mesh with the Lines topology.
+
+### nil AddTriangles(Vec3[] points, Color|Color[] color, boolean? doubleSided, Vec3? origin, number? scale) {#nil-AddTriangles-Vec3-points-ColorColor-color-boolean-doubleSided-Vec3-origin-number-scale}
+Adds triangles in one call: the points are taken in threes, each placed at origin + point * scale. With doubleSided every triangle also faces the other way (same vertices). color is one colour, or a table with one per point.
+
+### nil AddQuads(Vec3[] points, Color|Color[] color, boolean? doubleSided, Vec3? origin, number? scale) {#nil-AddQuads-Vec3-points-ColorColor-color-boolean-doubleSided-Vec3-origin-number-scale}
+Adds four-cornered faces in one call: the points are taken in fours, going round each face, as two triangles on four vertices. Otherwise as AddTriangles.
+
+### integer AddVertices(Vec3[] positions, Color|Color[]? color, Vec2[]? uvs, Vec3[]? normals) {#integer-AddVertices-Vec3-positions-ColorColor-color-Vec2-uvs-Vec3-normals}
+Adds one vertex per position and returns the index of the first; the others follow it. color is one colour, a table with one per vertex, or nil for white. Without uvs every uv is (0, 0), without normals every normal (0, 1, 0). Connect them with AddIndices.
+
+### nil AddIndices(integer[] indices, integer? base) {#nil-AddIndices-integer-indices-integer-base}
+Adds every index of the table, each raised by base: with the value AddVertices returned as base, the table counts from 0 and can be kept and used again for every copy of the same shape.
+
+### nil AddTube(Vec3[] points, number radius, Color color, boolean? closed, integer? sides) {#nil-AddTube-Vec3-points-number-radius-Color-color-boolean-closed-integer-sides}
+Adds a round line of the given radius through the points, as one skin with flat ends (closed: the last point joined to the first, no ends). sides is the number of faces around, 3 to 32, 8 when left out. Use it for thick lines, rings and beams instead of a chain of capsules: 8 vertices a point against 672 a capsule. With the Lines topology it adds a plain line through the points.
+
+### nil AddShapes(Shape shape, Color|Color[] color, Vec3[] positions, number|number[]? scale) {#nil-AddShapes-Shape-shape-ColorColor-color-Vec3-positions-numbernumber-scale}
+Adds the same shape once per position: the shape is built once, around (0, 0, 0) as its own position says, and every copy placed at position + vertex * scale. color and scale are one value for all copies, or a table with one per copy.
+
+### nil AddMesh(Mesh source, Color? tint) {#nil-AddMesh-Mesh-source-Color-tint}
+Adds everything another mesh holds, its vertex colours multiplied by tint when given. For a second mesh showing the same geometry (an x-ray pass, an outline): build one, then add it to the other. Both need the same topology.
 
 ### nil AddShape(Shape shape, Color color) {#nil-AddShape-Shape-shape-Color-color}
 Adds a Shape (Box/Sphere/Capsule/Cylinder/Polyhedron) to the mesh as triangles or lines, tinted by `color`.

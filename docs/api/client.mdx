@@ -19,6 +19,12 @@ This class is only available on client
 
 ### boolean NeedsRestartToOpen(string url) {#boolean-NeedsRestartToOpen-string-url}
 
+### nil CancelWorldSwitch() {#nil-CancelWorldSwitch}
+After a refused world switch (onWorldSwitchNeedsRestart): stay in the loaded world - forgets the requested world and reconnects if the connection dropped meanwhile. No effect once an Android relaunch is under way.
+
+### string GetPendingWorldSwitch() {#string-GetPendingWorldSwitch}
+The world a refused world switch is waiting for, or an empty string.
+
 ### nil SetMontageURL(string url) {#nil-SetMontageURL-string-url}
 
 ### nil LoadMontageByURL() {#nil-LoadMontageByURL}
@@ -57,6 +63,9 @@ Time for a network message to travel from client to server and back
 ### integer GetSceneMsgsInQueue() {#integer-GetSceneMsgsInQueue}
 
 ### boolean IsInitialAssetSyncDone() {#boolean-IsInitialAssetSyncDone}
+
+### table? progress GetSceneLoadProgress() {#table-progress-GetSceneLoadProgress}
+Where the server's latest scene load is, nil until it has reported one. The server reports while the load holds it up, so this keeps changing when nothing else from the server arrives. &#123; loadId (a new number is a new load), step (0 Clearing scene, 1 Reading scene, 2 Fetching assets, 3 Loading terrain, 4 Loading models, 5 Finishing setup, 6 Done), stepName, item (what the step is on: the terrain's or a model's name, the assets being fetched; '' when nothing), itemKind (what kind of thing the item is: 'terrain', 'model', 'sound', 'image' or 'asset'; '' when nothing), itemBytes, itemBytesDone (how much of the item is done where that is known: the bytes downloaded while Fetching assets; 0 elsewhere), itemsDone, itemCount (the step's items done and in all; 0 when it has none or no total is known. Fetching assets has the download's count, Loading models counts the models read so far, with itemCount 0, as some of the scene's models are copies that read nothing), bytesDone, bytesTotal (the whole load's measured work: the downloads and every voxel file read, the terrain's included, so bytesDone / bytesTotal is its progress), done (step 6), age (seconds since this report arrived) &#125;. Steps without bytes take next to no time. Nothing measures how far into one file the read is: the terrain, usually most of the load, adds its bytes only once it is read.
 
 ### table GetMainDispatcherStats() {#table-GetMainDispatcherStats}
 
@@ -102,9 +111,27 @@ Returns the requested GPU finish-timing mode.
 
 ### string GetAuthError() {#string-GetAuthError}
 
+### nil UpdateIdentity() {#nil-UpdateIdentity}
+Carries a sign-in or sign-out into the world this client is connected to, without reconnecting: asks the platform for a ticket for whoever is signed in now and has the server verify it, which moves this client's permission to what joining signed in would give (its scripts restart, as with the Edit toggle). Runs by itself when the account changes while connected; call it to retry. Non-blocking: poll GetIdentityState().
+
+### string GetIdentityState() {#string-GetIdentityState}
+Progress of the last UpdateIdentity on this connection: '' (nothing changed), 'fetching', 'verifying', 'applied' (the server holds the account signed in now), 'pending' (it does not yet; a retry is due), 'failed' (see GetIdentityError; retried with a backoff) or 'unsupported' (the server never answered: it predates this, so a rejoin applies the account).
+
+### string GetIdentityRole() {#string-GetIdentityRole}
+This account's role on the connected world as the server verified it with the last applied UpdateIdentity ('owner', 'admin', 'editor', 'player', 'visitor'), or ''.
+
+### string GetIdentityName() {#string-GetIdentityName}
+The display name the server verified with the last applied UpdateIdentity, or ''.
+
+### string GetIdentityError() {#string-GetIdentityError}
+Why the last UpdateIdentity did not go through, or an empty string.
+
 ### string StartAISession() {#string-StartAISession}
 
 ### boolean opened OpenFolder(string path) {#boolean-opened-OpenFolder-string-path}
+
+### boolean? on IsPowerSaverOn() {#boolean-on-IsPowerSaverOn}
+Whether the OS power saving mode is on, which caps CPU and GPU performance: Windows Energy Saver / Battery Saver (also on AC; the milder 'Best power efficiency' power mode does not count), macOS Low Power Mode. nil where the platform cannot tell (Linux, mobile, web). Cheap to poll.
 
 ### nil SetSky(Asset|AssetLink sky) {#nil-SetSky-AssetAssetLink-sky}
 
@@ -132,6 +159,15 @@ Places the scene's sun, in degrees (azimuth 0 = +Z, 90 = +X; altitude above the 
 ### number azimuth, number altitude GetSunDirection() {#number-azimuth-number-altitude-GetSunDirection}
 Returns the scene's sun, in degrees.
 
+### nil SetAmbient(Color color, number? intensity) {#nil-SetAmbient-Color-color-number-intensity}
+Multiplies the scene's own light by color times intensity (default 1): voxels (sky, sun, unlit color), Mesh components with the 'vertex-color-lit' material, and Sphere and Cube particles (Particles.lit); point lights are not affected and light all of these. Other materials, Billboard / Stretched particles, UI and billboards stay unlit. White 1 is the scene as lit without it; night is roughly a dark blue at 0.05-0.1, a cave near 0 (lit by its point lights only). Values above 1 brighten. Client-local, reset to white 1 when a scene loads. Sky.lua's day and night drive it from the sun while they run.
+
+### Color color, number intensity GetAmbient() {#Color-color-number-intensity-GetAmbient}
+Returns the ambient tint and intensity set by SetAmbient.
+
+### nil ResetAmbient() {#nil-ResetAmbient}
+Back to white 1: the scene as lit without SetAmbient.
+
 ### table GetSkyInfo() {#table-GetSkyInfo}
 
 ### boolean GetNetworkThrottlingNow() {#boolean-GetNetworkThrottlingNow}
@@ -142,7 +178,17 @@ Returns the scene's sun, in degrees.
 
 ### nil SetIntersectionSphere(Vec3 posWC, number radius) {#nil-SetIntersectionSphere-Vec3-posWC-number-radius}
 
-### nil WriteToScreen(string text, Vec2 pos, Vec2 anchor, Color color, integer? size, Color? outlineColor, number? time, number? outlineWidth) {#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth}
+### nil WriteToScreen(string text, Vec2 pos, Vec2 anchor, Color color, integer? size, Color? outlineColor, number? time, number? outlineWidth, Asset? font) {#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth-Asset-font}
+Writes text to the screen at pos; font = a FontFile Asset to draw with (see AddFont), nil = the screen-label font. Table form: WriteToScreen(text, pos, parms) where parms = &#123; anchor=, color=, size=, time=, outlineColor=, outlineWidth=, font= (a FontFile Asset, see AddFont), ...any Label property &#125;; extra keys (bevel, melt, glitch, bend/twist/wave, reveal*, pattern*, gradient, layers, ...) are forwarded to the label widget, so all text FX work. outlineWidth in px (default 3).
+
+### boolean AddFont(Asset font) {#boolean-AddFont-Asset-font}
+Makes the font in a FontFile asset (a .ttf/.otf upload; Asset or AssetLink) available to text on this client: it is baked into its own atlas and texture, ASCII at once, other characters the first time they are drawn; characters the font lacks come from the default font. Select it with a widget's `font` property, or `font =` in the table form of WriteToScreen. Using a font there adds it too, so AddFont mostly preloads. A font the client has not downloaded yet is fetched first - text shows the default font until it is ready (IsFontReady). False when the asset is not a FontFile.
+
+### boolean IsFontReady(Asset font) {#boolean-IsFontReady-Asset-font}
+True once the font of this FontFile asset is baked and text draws with it (see AddFont).
+
+### number MeasureText(string text, number emPx, Asset? font) {#number-MeasureText-string-text-number-emPx-Asset-font}
+Advance width in pixels of text drawn at em size emPx (TextFontSizePx(size) for Text()/WriteToScreen) in a FontFile asset's font, or the screen-label font when font is nil. With newlines the widest line counts. Measures with the default font while the font is not ready (IsFontReady).
 
 ### nil CloseApp() {#nil-CloseApp}
 
@@ -157,6 +203,9 @@ Returns the scene's sun, in degrees.
 ### Vec2 GetViewportPos() {#Vec2-GetViewportPos}
 
 ### boolean IsAppVisible() {#boolean-IsAppVisible}
+
+### nil SetEditorHidden(Object[] objects, boolean? terrain) {#nil-SetEditorHidden-Object-objects-boolean-terrain}
+The editor's own view: keeps exactly these objects (not their children: list those too), and the terrain when terrain is true, out of this client's drawing, shadows included. Drawing only - raycasts, collision, picking and the objects' own enabled / active state are not touched, and no other client is affected. Each call replaces the whole list; an empty list shows everything again. For the editor (Object Select's hide, lock and isolate), which owns this list and sends it again now and then: a game hides things with active or VoxelData.enabled instead.
 
 ### string CaptureObjectThumbnail(Object target, table? opts) {#string-CaptureObjectThumbnail-Object-target-table-opts}
 
@@ -227,6 +276,30 @@ Opens the device's own picker to take a photo or choose an image (iOS, Android, 
 
 ### nil SetVPuzzleShaderDefines(string defines) {#nil-SetVPuzzleShaderDefines-string-defines}
 
+### nil SetShaderGlobal(string name, number|boolean|Vec2|Vec3|Vec4|Color|Quat|Mat4|table|Asset? value) {#nil-SetShaderGlobal-string-name-numberbooleanVec2Vec3Vec4ColorQuatMat4tableAsset-value}
+Sets a uniform by name for every shader this client draws that declares it, after the material's own value (Material:Set, the .aeMaterial). Converted on each draw to the declared type like Material:Set. This client only, not saved; nil clears it. Post passes (ssao2.fs, dof.fs...) are fed by fixed structures and do not read globals: use AE:SetLogValue('Dev/Post/UserN') / h_user there. See Skills/shaders.md.
+
+### any GetShaderGlobal(string name) {#any-GetShaderGlobal-string-name}
+The value Client:SetShaderGlobal set for the name, nil when none.
+
+### nil ClearShaderGlobal(string name) {#nil-ClearShaderGlobal-string-name}
+Removes one shader global.
+
+### nil ClearShaderGlobals() {#nil-ClearShaderGlobals}
+Removes every shader global.
+
+### table GetShaderGlobals() {#table-GetShaderGlobals}
+Every shader global, as a table name -> value.
+
+### table GetDrawnMaterials(integer? frames) {#table-GetDrawnMaterials-integer-frames}
+Material assets this client drew in its last frames (default 60), by name, as an array of &#123; name, asset, material &#125;. Materials made in code, not loaded from an asset, are not listed.
+
+### table GetEntityPrediction() {#table-GetEntityPrediction}
+How this client extrapolates physics objects between streamed server states, in seconds: &#123; linApproxRangeS (extrapolated linearly), totalApproxRangeS (linear part plus the smooth convergence to standstill), interTrajectoryIPPeriodRangeS (Vec2, min and max blend time from the previous predicted trajectory to the newest) &#125;.
+
+### nil SetEntityPrediction(table params) {#nil-SetEntityPrediction-table-params}
+Sets the GetEntityPrediction values present in params; the others keep their value. This client only, not saved.
+
 ### nil RequestReloadShaders() {#nil-RequestReloadShaders}
 
 ### nil CopyToClipboard(string text) {#nil-CopyToClipboard-string-text}
@@ -234,12 +307,36 @@ Opens the device's own picker to take a photo or choose an image (iOS, Android, 
 ### string GetClipboardText() {#string-GetClipboardText}
 may not work on all platforms
 
+### boolean HasClipboardImage(string? ownPrefix) {#boolean-HasClipboardImage-string-ownPrefix}
+Desktop: true when the system clipboard holds an image - image data (PNG or bitmap) or an image file copied in the file manager - and its text does not start with ownPrefix, the marker an in-app copy writes, so the more recent copy wins. Always false in a browser, which hands a pasted image over only in its paste event (routed like a drop, see ConsumeBrowserImagePaste).
+
+### Asset? PasteClipboardImage(boolean? route) {#Asset-PasteClipboardImage-boolean-route}
+Desktop: writes the clipboard image into .dropped-assets and syncs it to the server: image data as 'Pasted image.png' (a bitmap is converted to PNG), a copied image file under its own name. Returns the asset, or nil when there is no image. route (default true) then sends it where a file dropped at the mouse would go: the UI widget under the mouse, else the viewport (events.assetsDropped). false: only returns it, for a caller that knows where it belongs.
+
+### boolean HasClipboardFiles(string? ownPrefix) {#boolean-HasClipboardFiles-string-ownPrefix}
+Desktop: true when files copied in the file manager (Explorer's Ctrl+C) are on the clipboard and its text does not start with ownPrefix. Always false in a browser (its paste event delivers copied files itself, see ConsumeBrowserImagePaste).
+
+### integer PasteClipboardFiles() {#integer-PasteClipboardFiles}
+Desktop: pastes the copied files exactly as if they were dropped at the mouse (same assets in .dropped-assets, same routing: the UI widget under the mouse, else the viewport). Returns how many files there were, 0 when none.
+
+### integer ForgetMontageAssets(string[] ids) {#integer-ForgetMontageAssets-string-ids}
+The server deleted these montage assets (by id): drops this client's mirror copies - file, .zma and registry entry - which asset sync never removes on its own. The Assets panel's Delete calls it on every client. Returns how many it dropped.
+
+### boolean CanReadClipboardImage() {#boolean-CanReadClipboardImage}
+True where PasteClipboardImage can read the clipboard on request (desktop), false in a browser.
+
+### boolean ConsumeBrowserImagePaste() {#boolean-ConsumeBrowserImagePaste}
+Browser: true once after the page's paste event delivered an image or copied files (routed like a drop at the mouse), so the same Ctrl+V does not also paste copied objects. Always false on desktop.
+
 ### nil OpenBrowserWithURL(string url) {#nil-OpenBrowserWithURL-string-url}
 
 ### nil HttpGet(string url, fun(success:boolean, response:string, statusCode:integer) onResponse) {#nil-HttpGet-string-url-fun-successboolean-responsestring-statusCodeinteger-onResponse}
 
 ### nil HttpGetAuthed(string url, fun(success:boolean, response:string, statusCode:integer) onResponse) {#nil-HttpGetAuthed-string-url-fun-successboolean-responsestring-statusCodeinteger-onResponse}
 Client:HttpGet as the signed-in maker: the client's own sign-in token is sent as the bearer (script never sees it), refreshed first if it expired. Same platform-hosts-only rule as HttpGet. Signed out: onResponse gets (false, 'signed out', 401) without a request. Throws in the web client.
+
+### nil HttpPostAuthed(string url, string json, fun(success:boolean, response:string, statusCode:integer) onResponse) {#nil-HttpPostAuthed-string-url-string-json-fun-successboolean-responsestring-statusCodeinteger-onResponse}
+Client:HttpGetAuthed as a POST: json is sent as the application/json body, with the signed-in maker's token as the bearer (script never sees it). Same platform-hosts-only rule. Signed out: onResponse gets (false, 'signed out', 401) without a request. Throws in the web client.
 
 ### nil HttpDownload(string url, string fileName, fun(success:boolean, response:string, statusCode:integer, asset:Asset?) onResponse) {#nil-HttpDownload-string-url-string-fileName-fun-successboolean-responsestring-statusCodeinteger-assetAsset-onResponse}
 
@@ -280,6 +377,12 @@ Draw a camera-facing textured quad in world space. Client-side, call every frame
 Batch-draw multiple billboards from a table of descriptors.
 
 ### nil DrawBillboardTexture(Asset|AssetLink texture, Vec3 pos, number size, Vec4 color, number angleDeg) {#nil-DrawBillboardTexture-AssetAssetLink-texture-Vec3-pos-number-size-Vec4-color-number-angleDeg}
+
+### nil SetParticlePixelRows(number rows) {#nil-SetParticlePixelRows-number-rows}
+The pixel look for particles: Billboard and Stretched particles (those with pixelated on) are drawn on one grid of square screen pixels, about this many down the screen (each a whole number of screen pixels, so the count varies a little with the screen), every pixel with the look of its center and hard edges, a particle at least one pixel. 0 = off, the default. Client-wide and kept until changed: a Lua reset does not clear it.
+
+### number GetParticlePixelRows() {#number-GetParticlePixelRows}
+The pixel look's pixels down the screen (SetParticlePixelRows); 0 = off.
 
 ## Properties
 

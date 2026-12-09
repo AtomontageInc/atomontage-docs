@@ -10,6 +10,23 @@ id: PointLight
 ### boolean __eq(PointLight a, PointLight b) {#boolean-eq-PointLight-a-PointLight-b}
 True if both reference the same instance.
 
+## Methods
+
+### nil Fade(string param, number|Color value, number seconds, string? ease) {#nil-Fade-string-param-numberColor-value-number-seconds-string-ease}
+Changes one parameter to value over seconds, from what it is now, with no call per frame: "intensity", "radius", "inner", "falloff", "volumetric", "color" (value is a Color). ease = "linear" (default), "in" (slow start), "out" (slow end), "inOut". Reading the parameter on the way gives the value at that moment; setting it directly, or a new Fade of it, ends this one. Runs on Time.time. On the server the steps reach clients at the server's tick rate: fade a light the client made for a smooth result.
+
+### nil StopFade(string? param) {#nil-StopFade-string-param}
+Stops the fade of one parameter (or of all) where it is.
+
+### boolean IsFading(string? param) {#boolean-IsFading-string-param}
+Whether a fade of that parameter (or any) is still on its way.
+
+### nil Flicker(table|boolean? options) {#nil-Flicker-tableboolean-options}
+Makes the light flicker by itself, with no script Update: options = &#123; amount = share of the intensity it swings by either way (default 0.25), radius = the same for the radius (default 0.1), speed = 1 for a torch flame, higher is more nervous (default 1), wave = "noise" (a flame, default) or "sine" (an even pulse; speed is then cycles a second), phase = 0..1 where it starts (default: different for each light) &#125;. intensity and radius stay the steady values and can be set or faded meanwhile. Call it again to change something: options not named keep their value. Flicker(false) stops it. Saved with the light, and a server light flickers on each client at its frame rate.
+
+### table? GetFlicker() {#table-GetFlicker}
+The flicker's options, or nil when the light does not flicker.
+
 ## Properties
 
 ### boolean active {#boolean-active}
@@ -47,4 +64,10 @@ Radius in meters up to which the light is at full intensity. Default 0.
 
 ### number falloff {#number-falloff}
 Exponent of the fade between inner and radius: (1 - t)^falloff. 1 = linear, 2 = default, higher = faster drop near the inner radius.
+
+### boolean shadows {#boolean-shadows}
+Walls and objects block this light (cube shadow maps). Costs six extra voxel passes per light: only the few shadowed lights nearest the view get them (Dev/PointShadows/Lights, at most 4). Default false.
+
+### number volumetric {#number-volumetric}
+How thick the air it shines through is, 0..10: the light shows as a glow in it (dust, haze, smoke), its shadows as dark shafts. 0 = off (default), 0.3 = light haze, 1 = a clear glow, 3 = thick smoke. Only the few volumetric lights nearest the view show it (Dev/Volumetric/Lights, default 8).
 

@@ -1,0 +1,24 @@
+---
+title: ParticleEmitterSub
+id: ParticleEmitterSub
+---
+`Client`
+`Server`
+
+## Properties
+
+### string trigger {#string-trigger}
+'Death' (default): a burst where a particle dies. 'Bounce': a burst where one bounces (collisions are checked on clients only). 'Trail': a stream from every live particle.
+
+### integer generation {#integer-generation}
+The particles it reacts to: 0 (default) = those of the regular emitters (and Emit/EmitAt/BurstAt), n = those of a sub-emitter of generation n - 1. Its own particles are generation + 1. 0 to 8.
+
+### Rangei count {#Rangei-count}
+Death, Bounce: particles per event, random in the range. Default Rangei(10, 10).
+
+### Range rate {#Range-rate}
+Trail: particles per second from each live particle, random in the range. Default Range(20, 20).
+
+### number inheritVelocity {#number-inheritVelocity}
+Fraction (0..1) of the parent particle's velocity added to its particles. Default 0.
+

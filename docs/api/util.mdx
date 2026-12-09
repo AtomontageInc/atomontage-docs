@@ -25,6 +25,15 @@ Passes paramter t (0-1) for time passed to function, last call always finishes w
 Changes in this table are synced from server to clients.
 New clients connecting receive all current values in the networked table
 
+### nil isSelfAgentTestClient() {#nil-isSelfAgentTestClient}
+true on the agent's test client itself
+
+### nil isAgentTestClient(any id) {#nil-isAgentTestClient-any-id}
+true when client `id` is the agent's test client (known once it has joined Chat)
+
+### nil userFovY() {#nil-userFovY}
+The player's field of view (vertical degrees): Settings/FovY, else the default.
+
 ### nil findImage(any tex) {#nil-findImage-any-tex}
 Resolve a brush image ASSET by its name ("color_9", "normal_9", "graybox_dark"). Assets and
 AssetLinks pass straight through, so a call site can take either form without branching - which is
@@ -123,4 +132,10 @@ terrain name + unsaved state + bounds + static voxels-per-meter, object tree to 
 deeper descendants collapsed to "(+N)"), and the Montage .lua layout (Examples/
 listed in full, other folders with script counts). Client: camera pos + view target.
 See baseStateView for the view/below10m semantics.
+
+### nil getStaticObject() {#nil-getStaticObject}
+The object holding the static (terrain) VoxelData, "Voxel Scene Static", or nil when the scene has
+none. The server takes it from Voxel Scene, which creates it. A client (Voxel Scene does not run
+there), or a script attaching before Voxel Scene, finds it under the root "Voxel Scene" object and
+keeps it until it is destroyed.
 

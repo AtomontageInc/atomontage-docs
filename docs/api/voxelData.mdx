@@ -73,6 +73,12 @@ Render with a tint color
 
 ### number lodBias {#number-lodBias}
 
+### string smoothing {#string-smoothing}
+Get or set whether this voxel object is drawn with smooth voxels: 'default' (as the client has smooth voxels set), 'off' (never) or 'on' (always, where the client can afford it); 'default' follows Scene.smoothing first when a script set that. With 'on' the object uses its own 'smoothingLook' when it has one, otherwise Scene.smoothingLook, otherwise the client's values. A client may still switch smooth voxels on or off for all objects. Saved with the scene. Set it on the server: the value is sent to every client, which can read it but not write it. Smoothing changes only how the object is drawn, never its collisions, raycasts or voxel edits.
+
+### table smoothingLook {#table-smoothingLook}
+Get or set this object's own look of smooth voxels, used while 'smoothing' is 'on'; nil (the default) for none. A table with geometry : boolean (the surface itself is smooth: silhouettes and shadows), blendNormals : boolean, blendColour : boolean, sharpEdges : integer 0-4 (an edge stays sharp when both its sides run flat for this many voxels; 0 rounds every edge), sharpGrooves : integer 0-3 (grooves, ridges and plates up to this many voxels wide keep their edges), removeSpecks : integer 0-4, normalPasses and colourPasses : integer 0-64 (how far normals and colours blend: 0 = 2x2 faces, 1 = 3x3, 2 = 5x5, 5 = 7x7). The look is always a whole set: a value the table leaves out takes its default (true, true, true, 2, 1, 2, 2, 1), and reading returns all of them. Saved with the scene. Server-side only.
+
 ### Asset asset {#Asset-asset}
 
 ### boolean assetMissing {#boolean-assetMissing}

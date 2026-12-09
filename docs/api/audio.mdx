@@ -6,17 +6,52 @@ id: Audio
 
 ## Methods
 
+### nil SetGroupVolume(string group, number volume) {#nil-SetGroupVolume-string-group-number-volume}
+Volume of a sound group: "sfx" (the default of every sound), "ui", "ambience", "voice" or "music" (the music track, and sounds put in it). Multiplies soundVolume (musicVolume for the track). A group's volume also counts when the device picks which sounds get a voice.
+
+### number GetGroupVolume(string group) {#number-GetGroupVolume-string-group}
+
+### nil SetGroupReverb(string group, number send) {#nil-SetGroupReverb-string-group-number-send}
+How much a group's sounds send to the reverb, 0..1 (default 1; ui and music 0).
+
+### number GetGroupReverb(string group) {#number-GetGroupReverb-string-group}
+
+### nil SetGroupOcclusion(string group, boolean on) {#nil-SetGroupOcclusion-string-group-boolean-on}
+Whether a group's sounds are muffled behind walls (default true; ui and music false). AudioSource.occlusion overrides it per sound.
+
+### boolean GetGroupOcclusion(string group) {#boolean-GetGroupOcclusion-string-group}
+
+### nil SetDucking(string group, string target, number volume) {#nil-SetDucking-string-group-string-target-number-volume}
+While a sound of group plays (louder than -30 dB at the listener), the target group goes down to volume (1 = no ducking), over duckAttack and back over duckRelease. Default: voice ducks sfx to 0.35, ambience to 0.3 and music to 0.25; a voice chat speaker ducks only while they talk. Example: Audio:SetDucking("voice", "music", 0.2).
+
+### number GetDucking(string group, string target) {#number-GetDucking-string-group-string-target}
+
+### table GetGroups() {#table-GetGroups}
+Every group now: &#123; sfx = &#123; volume, reverb, duck (the gain ducking gives it now, 1 = not ducked), occlusion &#125;, ui = ..., ... &#125;.
+
+### string[] GetReverbPresets() {#string-GetReverbPresets}
+The reverb preset names (empty where reverbSupported is false).
+
+### nil SetReverbMix(string a, string b, number t) {#nil-SetReverbMix-string-a-string-b-number-t}
+Two presets at once, blended at t (0 = all a, 1 = all b): call it as t changes, e.g. while walking from one room into the next (the Reverb Zone component does). Moving t follows at once; a new pair of presets eases in over reverbFade. reverb then reads the nearer of the two; setting reverb ends the mix.
+
+### table? GetReverbMix() {#table-GetReverbMix}
+The blend SetReverbMix set: &#123; a, b, t &#125;, or nil when reverb is a single preset.
+
+### Vec3 GetListenerPosition() {#Vec3-GetListenerPosition}
+Where sounds are heard from this frame: the camera, or listenerObject + listenerOffset.
+
 ### AudioSource PlaySound(Asset sound, Vec3? position, number? volume, boolean? loop) {#AudioSource-PlaySound-Asset-sound-Vec3-position-number-volume-boolean-loop}
 Play a sound at a position, with volume and loop. Only single channel audio.
 Returns [AudioSource](./audioSource.mdx)
 
 ### AudioSource PlaySoundRelative(Asset sound, Vec3? position, number? volume, boolean? loop) {#AudioSource-PlaySoundRelative-Asset-sound-Vec3-position-number-volume-boolean-loop}
 
-### AudioMusic PlayMusic(Asset music, number? volume, boolean? loop) {#AudioMusic-PlayMusic-Asset-music-number-volume-boolean-loop}
-Play music with volume and loop. This plays stereo music without any position, just like a normal audio player.
-Returns [AudioMusic](./audioMusic.mdx)
+### AudioMusic? PlayMusic(Asset music, number? volume, boolean? loop, number? crossfade) {#AudioMusic-PlayMusic-Asset-music-number-volume-boolean-loop-number-crossfade}
+Plays a music Asset (AudioFile) with volume and loop options; it replaces the current track. crossfade (seconds, default 0): the current track fades out while this one fades in, on equal-power curves, instead of a cut. Deferred start: playback begins at the end of the current frame, so properties set in the same frame apply first. When the file is not on this client yet it is requested (the server sends a requested sound file ahead of everything else) and the returned track starts by itself, on the client as soon as the first part of the file has arrived (about 200 KB; it plays while the rest downloads) and elsewhere when all of it has; until then the current track keeps playing. While its file is still arriving the track reads as playing, has length 0 and cannot seek or loop; all of that works once the file is complete.
 
-### AudioMusic PrepareMusic(Asset music, number? volume, boolean? loop) {#AudioMusic-PrepareMusic-Asset-music-number-volume-boolean-loop}
+### AudioMusic? PrepareMusic(Asset music, number? volume, boolean? loop) {#AudioMusic-PrepareMusic-Asset-music-number-volume-boolean-loop}
+Prepares a music Asset with volume and loop options. This will load the music but not play it. Use Play function on result in the moment when needed. When the file is not on this client yet it is requested, and the returned track becomes the prepared one (replacing the current track) when the file has arrived; Play() called on it before that makes it start then.
 
 ### nil PauseAudio() {#nil-PauseAudio}
 Pause all playing sounds and music
@@ -25,6 +60,18 @@ Pause all playing sounds and music
 Resume all paused sounds and music
 
 ### nil StopAudio() {#nil-StopAudio}
+
+### nil Preload(Asset sound) {#nil-Preload-Asset-sound}
+Decodes a sound ahead of its first play, in the background, so that play starts at once (a file longer than 20 s is only prepared to stream). Sounds that arrive over asset sync are preloaded already; call it for others, e.g. in Start for the sounds a script plays. A file not on this client yet is requested and preloaded when it arrives. Preloading stops at 75% of soundMemoryBudget.
+
+### table GetStats() {#table-GetStats}
+Voice counters for profiling. Now: maxVoices, outputRunning (false while the browser holds audio suspended, before the first click: every sound plays virtually then), voices (real voices in use), virtualVoices (playing or paused sounds without a voice), loopVoices, pausedVoices, quietVoices (below -60 dB at the listener), peakVoices, peakSounds (real + virtual), musics, streams (real voices streaming a long file), streamedSounds, buffers, bufferBytes (decoded sounds in memory), streamedBytes (compressed files kept for streaming), memoryBudget. Since start or ResetStats: requests, replays, startedVirtual (started without a voice), stolen (lost the voice to a louder sound while audible), culled (stopped: too many virtual sounds), droppedNoSource, notDownloaded (played before the file was on this client: waited for it), droppedLate (short one-shots dropped because download and decode took longer than 0.5 s), decodeFailed, evicted (decoded sounds freed for the memory budget), preloaded (files decoded ahead of their first play). Now also: preloadQueue, waitingVoices (sounds waiting for their file or its decode), decoding (sounds being decoded on worker threads).
+
+### table GetVoices() {#table-GetVoices}
+Every playing or paused sound: an array of &#123; name, state, volume, distance, audibility (volume x distance gain, 1 = full), priority, loop, relative, stereo (plays its stereo file in stereo), streamed (a long file, streamed), real (holds a voice), group, occluded (0 clear .. 1 behind a thick wall) &#125;.
+
+### nil ResetStats() {#nil-ResetStats}
+Zeroes the cumulative counters of GetStats and the voice peak.
 
 ## Properties
 
@@ -36,4 +83,49 @@ Audio volume in range 0 - 1.
 
 ### number musicVolume {#number-musicVolume}
 Audio volume in range 0 - 1.
+
+### integer maxVoices {#integer-maxVoices}
+Sounds that hold a real voice at once (default 64 desktop, 48 web, Android and iOS). Every playing sound is ranked by volume x distance falloff x priority each frame; the loudest get the voices, the rest play silently (virtual) and take a voice when they become loud enough. Sounds below -60 dB or beyond their maxDistance never hold one.
+
+### number soundMemoryBudget {#number-soundMemoryBudget}
+Megabytes of decoded sounds kept in memory (default 256 desktop, 96 web, Android and iOS). Past it the least recently played sounds that nothing is playing are freed; they decode again when played. Files longer than 20 s stream instead of being decoded whole; the compressed copy they stream from counts.
+
+### number duckAttack {#number-duckAttack}
+Seconds (time constant) a group takes to duck when a sound of a group that ducks it starts (default 0.15). See SetDucking.
+
+### number duckRelease {#number-duckRelease}
+Seconds (time constant) a ducked group takes to come back after the ducking sounds end (default 0.6).
+
+### number dopplerFactor {#number-dopplerFactor}
+Doppler strength (default 1, 0 = off): a sound moving toward the listener plays higher, away lower. Velocities come from how the sounds (and followed objects) and the camera move each frame; AudioSource.velocity overrides a sound's own. A jump faster than 250 m/s counts as a teleport, not movement.
+
+### number speedOfSound {#number-speedOfSound}
+Meters per second for Doppler (default 343.3). Lower it to exaggerate the effect.
+
+### string reverb {#string-reverb}
+The room's reverb: an EFX preset name from GetReverbPresets ("cave", "hallway", "concerthall", "underwater"...), or "off" (default). A change fades over reverbFade seconds. Every sound sends to it by its AudioSource.reverb x its group's reverb send (ui and music send nothing by default). In the browser it is a WebAudio convolution reverb built from the same preset numbers: close to the desktop sound, not identical.
+
+### number reverbVolume {#number-reverbVolume}
+Volume of the reverb, 0..1 (default 1).
+
+### number reverbFade {#number-reverbFade}
+Seconds a reverb change takes (default 1).
+
+### boolean reverbSupported {#boolean-reverbSupported}
+True when this platform plays reverb: OpenAL EFX on desktop and Android, a WebAudio convolution reverb in the browser.
+
+### Object? listenerObject {#Object-listenerObject}
+Where sounds are heard from: nil (default) = the camera; an object = its position + listenerOffset, for a third-person game hearing from the character (the camera still sets which way is left and right). Use an object this client moves itself (its own character): a client does not see where the server moves objects. Distance, panning, Doppler, occlusion and Reverb Zones all follow it. Cleared when the object is destroyed.
+
+### Vec3 listenerOffset {#Vec3-listenerOffset}
+Added to listenerObject's position, world space (e.g. Vec3(0, 1.6, 0) for head height over a character's feet). Default (0, 0, 0).
+
+### boolean occlusion {#boolean-occlusion}
+Sounds behind walls get quieter and muffled (default true). Rays from the camera to each sound and to points around it, against the static voxels this client has streamed (characters, vehicles and other moving objects do not block); a sound half hidden behind a corner is half occluded, a thick wall muffles more than a thin one. Each sound is probed about 10 times a second, and the change is smoothed. Per group: SetGroupOcclusion (ui and music off); per sound: AudioSource.occlusion.
+
+### number occlusionVolume {#number-occlusionVolume}
+Volume of a fully occluded sound, 0..1 (default 0.5).
+
+### number occlusionHighs {#number-occlusionHighs}
+Volume of a fully occluded sound's high frequencies on top of occlusionVolume, 0..1 (default 0.1): the muffled sound through a wall. An EFX low-pass on desktop and Android, a WebAudio high shelf at 5 kHz in the browser.
 

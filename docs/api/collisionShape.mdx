@@ -1,0 +1,46 @@
+---
+title: CollisionShape
+id: CollisionShape
+---
+`Client`
+`Server`
+
+## Metamethods
+
+### boolean __eq(CollisionShape a, CollisionShape b) {#boolean-eq-CollisionShape-a-CollisionShape-b}
+True if both reference the same instance.
+
+## Methods
+
+### nil Set(table shapes) {#nil-Set-table-shapes}
+The collision shape of the object, given instead of made from its voxels: a table of Box, Sphere, Capsule, Cylinder (a true cylinder: a wheel) and Polyhedron shapes, and of tables of Vec3 points (the convex hull of the points, at most 32 corners). Several together make a shape that is not convex. Call it BEFORE adding the RigidBody: the body is then built from these shapes, the voxels are not scanned, and mass and inertia come from the shapes; changing the shapes of a body that already exists has no effect (remove the RigidBody and add it again). Replaces the shapes. A table of Box, Sphere, Capsule (a Cylinder becomes a capsule on the same axis), positions and sizes in the object's own frame, in meters.
+
+### nil Clear() {#nil-Clear}
+Removes all shapes: a RigidBody added after that is made from the voxels again.
+
+## Properties
+
+### boolean active {#boolean-active}
+Get/Set whether the component is active
+
+### boolean activeInHierarchy {#boolean-activeInHierarchy}
+Get whether the component is active in hierarchy
+
+### Object object {#Object-object}
+Get the object this component is attached to
+
+### Object obj {#Object-obj}
+Get the object this component is attached to
+
+### boolean isDestroyed {#boolean-isDestroyed}
+Get whether the component is destroyed
+
+### string type {#string-type}
+Get the type name of the component
+
+### boolean onePerObject {#boolean-onePerObject}
+Whether this component type is limited to a single instance per object
+
+### integer count {#integer-count}
+Number of shapes.
+

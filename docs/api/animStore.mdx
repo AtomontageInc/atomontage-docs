@@ -1,0 +1,33 @@
+---
+title: AnimStore
+id: AnimStore
+---
+`Client`
+`Server`
+
+## Methods
+
+### boolean HasKind(string kind) {#boolean-HasKind-string-kind}
+True once the kind's rig has been defined in this Lua state.
+
+### boolean DefineRig(string kind, table rig) {#boolean-DefineRig-string-kind-table-rig}
+Defines the joints of a kind of creature, once; later calls for the same kind return false and change nothing. rig = &#123; scale = number, origin = Vec3, order = &#123; joint names, a parent before its children &#125;, joints = &#123; [name] = &#123; pivot = Vec3, parent = string?, noPart = boolean? &#125; &#125;, frame = Quat? &#125;. pivot and origin are in the model's own coordinates, scale turns them into the main object's local units, frame is how the whole model is turned inside the main object. A joint with noPart = true moves no object itself, only the joints that hang from it (a whole body rolling about a point).
+
+### nil DefinePoses(string kind, table poses) {#nil-DefinePoses-string-kind-table-poses}
+Adds named poses: &#123; [poseName] = &#123; [jointName] = &#123; rx, ry, rz, ox, oy, oz &#125; &#125; &#125;: angles in degrees as for Quat.Euler, from the rest pose, then optionally how far the joint is shifted from its place (in the main object's local units, in the frame of the joint it hangs from). A joint that is not listed, or has only zeros, is not moved by the pose. A name that exists is kept as it is.
+
+### boolean DefineClip(string kind, string clip, table poseNames, boolean? loops) {#boolean-DefineClip-string-kind-string-clip-table-poseNames-boolean-loops}
+Names an ordered run of poses (loops by default). Returns false when the clip exists already.
+
+### AnimInstance Attach(string kind) {#AnimInstance-Attach-string-kind}
+A player for one creature of this kind. Give it the part objects with SetPart.
+
+### boolean Idle(Object object, table? options) {#boolean-Idle-Object-object-table-options}
+Makes a whole object spin, bob and sway where it lies (a pickup, a gem, a hanging thing), each frame on the client with no further call. options = &#123; pos = Vec3 and rot = Quat: where it rests in the world (default: where it is now), spin = degrees a second about spinAxis (its own axis, default up), turn = degrees a second about the world's vertical whatever its tilt, pivot = Vec3 from the point it turns about to its origin (in its own turned frame, world units), bob = meters it rises above its place and sinks back, bobPeriod = seconds (default 2), sway = degrees it rocks either way about swayAxis (default forward), swayPeriod = seconds (default 3), phase = 0..1 where the bob and sway start, maxDistance = meters from the camera beyond which it is left as it is, angle = the spin's angle now &#125;. Call it again to change something: options not named keep their value. Client only: returns false on a server, which leaves the object at rest.
+
+### nil StopIdle(Object object) {#nil-StopIdle-Object-object}
+Ends an object's idle motion; it stays as it is, and takes the server's transform again if it did before.
+
+### integer GetIdleCount() {#integer-GetIdleCount}
+How many objects have an idle motion.
+

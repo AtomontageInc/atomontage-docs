@@ -1,0 +1,52 @@
+---
+title: VoiceServer
+id: VoiceServer
+---
+`Server`
+
+## Methods
+
+### nil DefineChannel(string name, table? options) {#nil-DefineChannel-string-name-table-options}
+Adds a channel, or changes one: &#123; proximity = false, range = 25 &#125;. A proximity channel reaches only listeners within range meters of the speaker, between the two clients' voice objects (SetClientObject), and plays at the speaker's object, quieter with distance; the others play on the listener, like a radio. "all" exists from the start (not proximity): every client talks and listens on it until SetChannels says otherwise.
+
+### nil RemoveChannel(string name) {#nil-RemoveChannel-string-name}
+Removes a channel (not "all") and takes it out of every client's sets.
+
+### table GetChannels() {#table-GetChannels}
+Every channel: an array of &#123; name, proximity, range &#125;.
+
+### nil SetChannels(integer clientId, table sets) {#nil-SetChannels-integer-clientId-table-sets}
+Which channels the client talks into and hears: &#123; talk = &#123; "team1", "near" &#125;, listen = &#123; "team1", "near" &#125; &#125; (default: &#123; talk = &#123; "all" &#125;, listen = &#123; "all" &#125; &#125;). The server refuses frames for a channel not in talk, and never sends a client a channel not in listen: teams cannot hear each other. The client picks the channel it talks into (Voice.channel, Voice:SetTalking).
+
+### table GetClientChannels(integer clientId) {#table-GetClientChannels-integer-clientId}
+&#123; talk = &#123; names &#125;, listen = &#123; names &#125; &#125;.
+
+### nil SetClientObject(integer clientId, Object? object) {#nil-SetClientObject-integer-clientId-Object-object}
+Where the client's voice comes from on proximity channels: its avatar (an object the clients see move, e.g. through the character controller's replication). nil: it reaches nobody on proximity channels. Cleared when the object is destroyed.
+
+### Object? GetClientObject(integer clientId) {#Object-GetClientObject-integer-clientId}
+
+### nil Mute(integer clientId, boolean on) {#nil-Mute-integer-clientId-boolean-on}
+A muted client's voice goes to nobody (moderation, a dead player, a spectator). It still hears the others.
+
+### boolean IsMuted(integer clientId) {#boolean-IsMuted-integer-clientId}
+
+### nil SetEcho(integer clientId, boolean on) {#nil-SetEcho-integer-clientId-boolean-on}
+The client's own voice comes back to it through the server, as one more speaker: a microphone test, and the client measures the round trip under the real load (Voice:GetStats().echo on the client).
+
+### boolean GetEcho(integer clientId) {#boolean-GetEcho-integer-clientId}
+
+### table GetTalkers() {#table-GetTalkers}
+The clients talking now: an array of &#123; clientId, level (0..1 of full scale), forwarded (heard by someone), channel &#125;.
+
+### table GetStats() {#table-GetStats}
+&#123; enabled, maxTalkers, malformed (messages dropped as broken), clients = array of &#123; clientId, hello (takes voice), muted, echo, frames (received), forwarded, refused (muted, disabled, or a channel it may not talk into), bulkKbps (while voice flows to the client the scene stream's other traffic is paced so voice does not queue behind it: the rate it holds, 0 = not limited), queueMs (the queueing delay measured on the way to the client) &#125; &#125;.
+
+## Properties
+
+### boolean enabled {#boolean-enabled}
+Whether voice goes anywhere (default true). Off: every client's voice is dropped on the server.
+
+### integer maxTalkers {#integer-maxTalkers}
+The most talkers a client hears at once, 1..32 (default 4): the loudest, by the level each voice frame carries. Others talking at the same time are not sent to it.
+

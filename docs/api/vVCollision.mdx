@@ -17,6 +17,9 @@ id: VVCollision
 
 ### Hit[] CapsuleOverlap(Vec3 pos1, Vec3 pos2, number radius) {#Hit-CapsuleOverlap-Vec3-pos1-Vec3-pos2-number-radius}
 
+### table RaycastMany(Vec3[] starts, Vec3[]|Vec3 rays) {#table-RaycastMany-Vec3-starts-Vec3Vec3-rays}
+Casts many rays in one call. rays is one Vec3 for all starts, or an array as long as starts. Returns an array as long as starts: the Hit of each ray, or false.
+
 ## Properties
 
 ### Filter filter {#Filter-filter}
@@ -37,6 +40,9 @@ this parameter will be set to smallest voxel that should be traversed (unless it
 ### boolean globalVisibleLocalInvisible {#boolean-globalVisibleLocalInvisible}
 
 ### boolean globalInvisibleLocalInvisible {#boolean-globalInvisibleLocalInvisible}
+
+### boolean staticOnly {#boolean-staticOnly}
+Hit only the static voxels (terrain, buildings), not objects (default false).
 
 ### Vec3 rayPos {#Vec3-rayPos}
 

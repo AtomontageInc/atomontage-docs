@@ -11,8 +11,20 @@ This class is only available on server
 
 ### integer[] GetClients() {#integer-GetClients}
 
+### table? GetClientIdentity(integer clientID) {#table-GetClientIdentity-integer-clientID}
+Who a connected client is, as the platform verified it when it connected: &#123; verified = boolean, userId = string, displayName = string, isRegistered = boolean (false for an anonymous visitor), role = string (the platform's role on this world: 'owner', 'admin', 'editor', 'player', 'visitor'; '' when the platform sent none), presenceId = string, platform = string, permission = 'View'|'Edit'|'DevDebug', canEdit = boolean &#125;. Use userId, never a name a client sends, to decide who may do what. nil for an unknown client.
+
+### string? GetClientPermission(integer clientID) {#string-GetClientPermission-integer-clientID}
+'View', 'Edit' or 'DevDebug': the permission the client holds now. The server never lets a client hold more than its platform role allows (owner, admin and editor may edit; everyone else is View). nil for an unknown client.
+
 ### table? GetAssetSyncStatus(integer clientID) {#table-GetAssetSyncStatus-integer-clientID}
 Server-to-client asset sync state of a client (Dev Tools' Assets Sync window): &#123; helloAnswered = boolean, assets = &#123; &#123;id, path, source, type, size, state, highPrio, position, progress, age&#125;, ... &#125; &#125;. state is 'queued' (position = place in the send queue), 'sending' (progress 0..1), 'sent', 'registered' (the client confirmed registering it) or 'up to date' (offered at connect, the client already had it); age = seconds since a sent asset finished. nil for an unknown client.
+
+### nil SetAssetSyncPriority(Asset|Asset[] assets, integer? priority) {#nil-SetAssetSyncPriority-AssetAsset-assets-integer-priority}
+Marks montage assets (images, sounds...) to reach clients first: at connect they are sent before the rest of the offered assets, and a client already connected gets them ahead of everything queued. Higher priority goes first (default 1), equal ones in the order they were marked; 0 unmarks. A marked asset is always sent at connect, even when nothing references it. Marks are cleared with every Lua reset, so call this from a server script's Start (with the assets from serialized Asset fields).
+
+### integer GetAssetSyncPriority(Asset asset) {#integer-GetAssetSyncPriority-Asset-asset}
+The asset's sync priority (see SetAssetSyncPriority); 0 = not marked.
 
 ### boolean IsVRClient(integer clientID) {#boolean-IsVRClient-integer-clientID}
 
@@ -30,7 +42,8 @@ How many scene loads this server has started: 1 after the boot load, plus one pe
 ### number GetLuaResetSkippedAt() {#number-GetLuaResetSkippedAt}
 Time.appTime of the last skipped Lua reset (0 when none).
 
-### Object InsertPrefab(Asset prefab, string? newName, boolean? setSave) {#Object-InsertPrefab-Asset-prefab-string-newName-boolean-setSave}
+### Object InsertPrefab(Asset prefab, string? newName, boolean? setSave, Object? parent) {#Object-InsertPrefab-Asset-prefab-string-newName-boolean-setSave-Object-parent}
+Inserts a prefab into the scene. Specify newName to give the inserted prefab a different name, otherwise it will keep the name stored in the prefab asset. setSave specifies whether the inserted prefab object should be set to save or not. parent inserts it under that object instead of the scene root (pass newName and setSave with it; "" keeps the prefab's name): made there, it reaches clients there. Moving an object under another afterwards (Object.parent, Scene:MoveObject) does not replicate to clients.
 
 ### Asset MakePrefab(Object fromObject) {#Asset-MakePrefab-Object-fromObject}
 
@@ -40,11 +53,17 @@ Time.appTime of the last skipped Lua reset (0 when none).
 
 ### nil PreloadVDRsForPrefab(Asset prefab, integer count) {#nil-PreloadVDRsForPrefab-Asset-prefab-integer-count}
 
-### nil SaveScene() {#nil-SaveScene}
-Saves the whole scene to disk, including voxel geometry.
+### boolean SaveSceneAndPlaySnapshot() {#boolean-SaveSceneAndPlaySnapshot}
+Saves the named scene, then refreshes PlayScene without entering it. Reuses the just-saved terrain file in the same synchronous call instead of exporting it twice. Returns false on any save/copy/registration failure; the named scene may already be saved if the snapshot fails. This is not a transaction across files.
+
+### boolean SaveScene() {#boolean-SaveScene}
+Returns false if a hierarchy, voxel object, terrain write or asset registration fails; unchanged terrain is a successful skip. Saves the current scene: voxel objects, the terrain and the object hierarchy. The terrain is always written to 'Voxels/Terrain/&lt;sceneName> Terrain.am', named after the scene file being written (InitScene.aeScene -> 'Voxels/Terrain/InitScene Terrain.am'), so a scene and its terrain stay one pair - a scene loaded from a shared terrain asset gets its own copy here on the first save rather than writing back into it. In a play session (current scene = PlayScene.aeScene) the save is redirected into the scene the session was made from, recorded as the play asset's name - hierarchy and terrain both land there, and the play session stays current so play continues; PlayScene.aeScene itself keeps whatever the last SaveToPlayScene wrote.
 
 ### nil SaveSceneHierarchy() {#nil-SaveSceneHierarchy}
 Saves the object hierarchy and scripts only, without voxel geometry (much faster than `SaveScene`).
+
+### boolean, string SaveTerrain() {#boolean-string-SaveTerrain}
+Saves the terrain alone, to the same file SaveScene writes it to: 'Voxels/Terrain/&lt;sceneName> Terrain.am' for the current scene file. Skips the write when the terrain has no unsaved changes and that file already holds it. Returns written, plus the file name relative to Voxels/. When it wrote, the hierarchy is saved too, since the static VoxelData is linked to the written file. Errors on failure. Use this for a plain terrain save. VoxelData:SaveAs on the static VoxelData is the export under another name: the next SaveScene writes the terrain again under the scene's name.
 
 ### nil AutoSaveScene() {#nil-AutoSaveScene}
 

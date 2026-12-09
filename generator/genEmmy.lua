@@ -208,6 +208,34 @@ function VoxelEdit.FreeTmpLayers(clientId) end
 ]],
     },
 
+    -- Static (no self): called as `Material.FromAsset(asset)` / `Particles.GetPresets()`.
+    -- Auto-gen emits `:`, so override here.
+    Material = {
+        FromAsset = [[--- The shared material of a Material asset, the instance the renderer draws with. Raises an error for anything but a Material asset.
+--- @param asset Asset
+--- @return Material
+function Material.FromAsset(asset) end
+
+]],
+    },
+    Particles = {
+        GetEmitterTypes = [[--- Static: the emitter type names AddEmitter accepts.
+--- @return string[]
+function Particles.GetEmitterTypes() end
+
+]],
+        GetPresets = [[--- Static: the preset names ApplyPreset accepts.
+--- @return string[]
+function Particles.GetPresets() end
+
+]],
+        GetUpdaterTypes = [[--- Static: the updater type names AddUpdater accepts.
+--- @return string[]
+function Particles.GetUpdaterTypes() end
+
+]],
+    },
+
     -- Vec3 methods that are bound as plain instance methods but commonly called
     -- with `.` syntax (passing self explicitly). sol2 accepts both at runtime;
     -- we document both forms so EmmyLua doesn't complain about either.

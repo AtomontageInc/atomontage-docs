@@ -187,6 +187,9 @@ Add/Paint: true overwrites the color of touched voxels, false keeps it. Voxels c
 ### boolean normalEnable {#boolean-normalEnable}
 Same as colorEnable, for normals. Add with InsertOperation.Full never changes normals.
 
+### number normalSoftness {#number-normalSoftness}
+Add/Remove: how far from an edge of the shape the normals are blended, in voxels of the target. Default 1 = sharp edges (a box is lit as a box). 6.4 is the look before this option existed. Curved surfaces look the same at any value.
+
 ### boolean roughnessEnable {#boolean-roughnessEnable}
 
 ### boolean metallicityEnable {#boolean-metallicityEnable}
@@ -234,6 +237,9 @@ Voxels Add touches: Normal = empty and existing, Empty = empty only, Full = exis
 ### Asset|AssetLink|Image imageNormal {#AssetAssetLinkImage-imageNormal}
 
 ### Mat4 imageUVTm {#Mat4-imageUVTm}
+
+### number imageNormalUVScale {#number-imageNormalUVScale}
+Normal-map UV frequency relative to imageUVTm (default 1, positive and finite). Scales about UV 0.5 without changing albedo or normal orientation.
 
 ### boolean imageUVClamp {#boolean-imageUVClamp}
 

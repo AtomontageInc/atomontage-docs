@@ -1,0 +1,220 @@
+---
+title: Particles
+id: Particles
+---
+`Client`
+`Server`
+
+## Metamethods
+
+### boolean __eq(Particles a, Particles b) {#boolean-eq-Particles-a-Particles-b}
+True if both reference the same instance.
+
+## Methods
+
+### ParticleEmitter GetEmitter(integer index) {#ParticleEmitter-GetEmitter-integer-index}
+Returns the emitter at index (1-based), or nil.
+
+### ParticleEmitter AddEmitter(string type) {#ParticleEmitter-AddEmitter-string-type}
+Appends a new emitter of the type (one of Particles.GetEmitterTypes(): "Time", "Burst", "Distance", "Sub") with default settings and returns it.
+
+### boolean RemoveEmitter(integer|ParticleEmitter indexOrEmitter) {#boolean-RemoveEmitter-integerParticleEmitter-indexOrEmitter}
+Removes the emitter at index (1-based) or the given emitter. Returns false if it was not found.
+
+### boolean MoveEmitter(integer from, integer to) {#boolean-MoveEmitter-integer-from-integer-to}
+Moves the emitter at index from to index to (1-based).
+
+### nil Restart() {#nil-Restart}
+Removes the live particles, resets the emitters and plays from the start (also on the clients, and unpaused).
+
+### nil Play() {#nil-Play}
+Unpauses (see paused).
+
+### nil Pause() {#nil-Pause}
+Freezes the simulation (see paused).
+
+### nil Burst() {#nil-Burst}
+Every active Burst emitter emits its count on the next update. Burst emitters emit nothing otherwise.
+
+### integer OnHit(fun(hits:table[], particles:Particles) fn) {#integer-OnHit-fun-hitstable-particlesParticles-fn}
+Calls fn after every step in which particles hit the world (collisionMode not 'None'), with an array of hits: &#123;pos, normal, velocity (before the hit), impactSpeed (m/s into the surface), color, size, rot (its orientation as drawn: a Cube's turn, for a shape made where it landed), age, lifetime, generation, died, stuck (neither: it bounced off)&#125;, and on the server also &#123;surfaceColor, material, object&#125; of what was hit. At most 512 a step. Returns an id for RemoveHitListener. On a server it also turns on the server's own collisions for this system. Listeners end with a Lua reset: register them in Start.
+
+### nil RemoveHitListener(integer id) {#nil-RemoveHitListener-integer-id}
+Stops the OnHit listener with that id.
+
+### nil ClearHitListeners() {#nil-ClearHitListeners}
+Stops every OnHit listener of this system (in this Lua state).
+
+### integer OnDeath(fun(deaths:table[], particles:Particles) fn) {#integer-OnDeath-fun-deathstable-particlesParticles-fn}
+Calls fn after every step in which particles died, with an array of deaths: &#123;pos, velocity, color, size, rot (its orientation as drawn), age, lifetime, generation, reason ('Lifetime' or 'Hit': a hit in collisionMode 'Die')&#125;. At most 512 a step. Returns an id for RemoveDeathListener. On a server it also turns on the server's own collisions for this system (deaths by a hit). Listeners end with a Lua reset: register them in Start.
+
+### nil RemoveDeathListener(integer id) {#nil-RemoveDeathListener-integer-id}
+Stops the OnDeath listener with that id.
+
+### nil ClearDeathListeners() {#nil-ClearDeathListeners}
+Stops every OnDeath listener of this system (in this Lua state).
+
+### nil ApplyPreset(string name) {#nil-ApplyPreset-string-name}
+Replaces the settings (emitters, updaters, emit parameters, look) with a ready effect and restarts: one of Particles.GetPresets() - Fire, Smoke, Sparks, Explosion, Rain, Snow, Dust Puff, Magic. Edit it from there.
+
+### string[] GetPresets() {#string-GetPresets}
+Static: the preset names ApplyPreset accepts.
+
+### nil Emit(integer|table countOrOptions) {#nil-Emit-integertable-countOrOptions}
+Emits count particles (default 1) at the object on the next update, with the shared emit parameters, the direction turned with the object. options: &#123;count, dir, speed, size, lifetime, color, color2&#125;, see EmitAt. A server's call reaches the clients too.
+
+### nil EmitAt(Vec3 pos, Vec3|integer|table dirOrCountOrOptions, integer count) {#nil-EmitAt-Vec3-pos-Vec3integertable-dirOrCountOrOptions-integer-count}
+Emits particles at pos (world) on the next update with the shared emit parameters: EmitAt(pos [, count]), EmitAt(pos, dir [, count]) or EmitAt(pos, options). dir (world) replaces the emit direction; the spread still applies. options: &#123;count = 1, dir : Vec3, speed, size, lifetime : number|Range, color, color2 : Color&#125; replace those parameters for these particles. A server's call reaches the clients too.
+
+### nil EmitAlong(Vec3 from, Vec3 to, number|table perMeterOrOptions) {#nil-EmitAlong-Vec3-from-Vec3-to-numbertable-perMeterOrOptions}
+Emits particles evenly along the line from from to to (world) on the next update, with the shared emit parameters: a hitscan shot's smoke or tracer. EmitAlong(from, to [, perMeter = 10]) or EmitAlong(from, to, options): &#123;perMeter, count (wins over perMeter), travelTime (seconds the shot took: particles nearer from start that much older, so the trail fades from the muzzle), dir, speed, size, lifetime, color, color2&#125; as in EmitAt. A server's call reaches the clients too.
+
+### nil BurstAt(Vec3 pos, Vec3|integer|ParticleEmitter|table dirOrEmitterOrOptions, integer|ParticleEmitter emitter) {#nil-BurstAt-Vec3-pos-Vec3integerParticleEmittertable-dirOrEmitterOrOptions-integerParticleEmitter-emitter}
+The active Burst emitters (or only emitter: its index or itself) emit their counts at pos (world) on the next update, each with its parameters: BurstAt(pos [, dir] [, emitter]) or BurstAt(pos, options), options as in EmitAt plus emitter. A server's call reaches the clients too.
+
+### nil ClearParticles() {#nil-ClearParticles}
+Removes every live particle.
+
+### string[] GetEmitterTypes() {#string-GetEmitterTypes}
+Static: the emitter type names AddEmitter accepts.
+
+### ParticleUpdater GetUpdater(integer index) {#ParticleUpdater-GetUpdater-integer-index}
+Returns the updater at index (1-based), or nil.
+
+### ParticleUpdater AddUpdater(string type) {#ParticleUpdater-AddUpdater-string-type}
+Appends a new updater of the type (one of Particles.GetUpdaterTypes(): "SizeOverLife") with default settings and returns it.
+
+### boolean RemoveUpdater(integer|ParticleUpdater indexOrUpdater) {#boolean-RemoveUpdater-integerParticleUpdater-indexOrUpdater}
+Removes the updater at index (1-based) or the given updater.
+
+### boolean MoveUpdater(integer from, integer to) {#boolean-MoveUpdater-integer-from-integer-to}
+Moves the updater at index from to index to (1-based); updaters run in list order.
+
+### string[] GetUpdaterTypes() {#string-GetUpdaterTypes}
+Static: the updater type names AddUpdater accepts.
+
+## Properties
+
+### boolean active {#boolean-active}
+Get/Set whether the component is active
+
+### boolean activeInHierarchy {#boolean-activeInHierarchy}
+Get whether the component is active in hierarchy
+
+### Object object {#Object-object}
+Get the object this component is attached to
+
+### Object obj {#Object-obj}
+Get the object this component is attached to
+
+### boolean isDestroyed {#boolean-isDestroyed}
+Get whether the component is destroyed
+
+### string type {#string-type}
+Get the type name of the component
+
+### boolean onePerObject {#boolean-onePerObject}
+Whether this component type is limited to a single instance per object
+
+### ParticleEmitterParams params {#ParticleEmitterParams-params}
+Emit parameters shared by every emitter that does not use its own (ParticleEmitter.ownParams), edited in place.
+
+### ParticleEmitter[] emitters {#ParticleEmitter-emitters}
+The emitters in order, as their own types (ParticleEmitterTime, ParticleEmitterBurst). A new table per read.
+
+### integer emitterCount {#integer-emitterCount}
+Number of emitters.
+
+### ParticleUpdater[] updaters {#ParticleUpdater-updaters}
+The updaters in the order they run, as their own types. A new table per read.
+
+### integer updaterCount {#integer-updaterCount}
+Number of updaters.
+
+### integer particleCount {#integer-particleCount}
+Particles alive now (where the component is simulated).
+
+### integer maxParticles {#integer-maxParticles}
+Most particles alive at once; emitting past it drops the extra ones. 1 to 262144, default 1000.
+
+### string renderMode {#string-renderMode}
+How the particles are drawn: 'Sphere' (shaded sphere sprites, the default), 'Billboard' (camera-facing quads with texture), 'Cube' (axis-aligned cubes with voxel-style face light; size is the edge length) or 'Stretched' (quads stretched from the particle back along its velocity, turned to the camera: tracers, sparks, rain; the texture's top edge is the head, and without a texture a built-in streak with a round head; size is the width; see stretchLength).
+
+### number stretchLength {#number-stretchLength}
+Stretched: the length at rest, in sizes. The length is size * clamp(stretchLength + speed * stretchSpeed, 1, stretchMax), never shorter than round. 0 to 1000, default 1.
+
+### number stretchSpeed {#number-stretchSpeed}
+Stretched: the length added per m/s of speed, in sizes. 0 to 1000, default 0.5.
+
+### number stretchMax {#number-stretchMax}
+Stretched: the longest length, in sizes. 1 to 1000, default 20.
+
+### boolean stretchTravelLimit {#boolean-stretchTravelLimit}
+Stretched: never longer than the distance flown (age * speed), so a shot's streak does not reach back past the muzzle. Default false.
+
+### number stretchTail {#number-stretchTail}
+Stretched without a texture: the built-in streak's tail width as a fraction of its head width; 1 = a capsule. 0 to 1, default 0.4.
+
+### boolean pixelated {#boolean-pixelated}
+Billboard and Stretched: drawn in the client's pixel look when it has one on (Client:SetParticlePixelRows); false keeps this system smooth (a soft glow in a pixel-art world). No effect while the look is off, or on Sphere and Cube. Default true.
+
+### boolean lit {#boolean-lit}
+Sphere and Cube: lit by the scene like voxels are - the client's ambient (Client:SetAmbient) dims or tints them and PointLight components light them; false keeps this system emissive (embers, sparks, glowing bits that should read in a dark cave). With the default ambient and no point lights both look the same. Billboard and Stretched are never lit. Default true.
+
+### integer flipbookColumns {#integer-flipbookColumns}
+Billboard flipbook: the texture is a grid of frames, this many across (1 to 64). 1 x 1 (default) = no flipbook.
+
+### integer flipbookRows {#integer-flipbookRows}
+Billboard flipbook: frames down the texture (1 to 64); frames are read left to right, top to bottom. Default 1.
+
+### integer flipbookFrames {#integer-flipbookFrames}
+Frames used, from the first cell; 0 (default) = every cell.
+
+### string flipbookMode {#string-flipbookMode}
+Which frame a particle shows: 'OverLife' (default: the frames play over its life, flipbookCycles times), 'Fps' (they loop at flipbookFps from its birth) or 'Random' (one random frame per particle).
+
+### number flipbookCycles {#number-flipbookCycles}
+OverLife: times through the frames over a life. Default 1.
+
+### number flipbookFps {#number-flipbookFps}
+Fps: frames per second. Default 10.
+
+### number softDistance {#number-softDistance}
+Billboard and Stretched soft particles:meters over which a quad fades out where it meets the scene behind it, instead of a hard cut line. 0 (default) = hard. 0 to 100.
+
+### string blendMode {#string-blendMode}
+Billboard and Stretched: how the quads mix with what is behind them. 'Alpha' (default) covers by alpha (smoke, dust); 'Additive' adds their light, scaled by alpha (fire, sparks, glow); 'Screen' is a softer additive that brightens without burning out to white; 'Premultiplied' is for textures whose color already carries their alpha (one texture can glow and cover); 'Multiply' darkens what is behind by the particle color (soot, scorch, shadows). Drawn in that order: covering ones first, light last.
+
+### Asset texture {#Asset-texture}
+Billboard and Stretched: the Texture asset each quad shows, tinted by the particle color; an Image is taken through its Texture. nil = none (Billboard: drawn as spheres until set; Stretched: the built-in streak). On a client it is nil until the asset has synced.
+
+### boolean paused {#boolean-paused}
+Frozen: nothing ages, moves or is emitted, the live particles stay drawn. Synced to the clients; scene files always start playing. See Play, Pause.
+
+### number simulationSpeed {#number-simulationSpeed}
+Multiplies the time step: 0.5 half speed, 2 double. 0 to 10, default 1.
+
+### string simulationSpace {#string-simulationSpace}
+'World' (default): the live particles stay where they were emitted. 'Local': they move and turn with the object.
+
+### boolean bounce {#boolean-bounce}
+Same as collisionMode = 'Bounce' (true) or 'None' (false).
+
+### string collisionMode {#string-collisionMode}
+What a particle does when it hits the world: 'None' (default, passes through), 'Bounce', 'Stick' (stops on the surface and stays) or 'Die'. A particle inside matter (born in a wall, or voxels added around it) hits nothing until it is out. Collisions are checked on clients (against the voxels they render) and, for systems a server script listens to with OnHit, on the server.
+
+### string simulationMode {#string-simulationMode}
+'Client' (default): every client simulates its own copy - cheap, cosmetic, players may see different particles. 'Server': the server's simulation is the truth - it runs at a fixed 60 steps a second with its own collisions, clients replay its births, take its collision results and twice-a-second keyframes, so everyone sees the same particles and OnHit / OnDeath match them. For gameplay-sized systems (tens to a few hundred particles).
+
+### number hitMinSpeed {#number-hitMinSpeed}
+Bounce: meters per second into the surface below which a hit is not reported to OnHit listeners (particles resting on the ground). Hits in the other modes are always reported. Slower hits never fire Bounce sub-emitters. Default 0.5.
+
+### number lifetimeAfterHit {#number-lifetimeAfterHit}
+Seconds a particle has left at most once it hits something: in 'Stick' how long it stays where it stuck, in 'Bounce' how long it bounces on (later hits do not extend it; 0 = it dies at its hit). Only ever shortens a life; the over-life curves run to their end over the shorter one. For what lingers on an impact a while, such as a piece of rubble until the lump a script makes there has arrived. Negative (default -1) = off: its own lifetime. A bounce off a surface steeper than maxSlope does not count.
+
+### number maxSlope {#number-maxSlope}
+'Stick' and 'Die': the steepest surface, in degrees off up, that takes a particle (0 = only flat floors, 90 = up to vertical walls). On a steeper one (a wall, an overhang) it bounces off as in 'Bounce' (bounceLoss) and goes on until a surface takes it: rubble that lies on the ground but bounces off walls. Those bounces are reported to OnHit as bounces (neither died nor stuck), only when faster than hitMinSpeed. 0 to 180, default 180 (every surface).
+
+### Range bounceLoss {#Range-bounceLoss}
+Fraction of the speed a particle loses per bounce, random in the range: 0 keeps all of it, 0.5 half, 1 stops it. Clamped to 0..1, default Range(0.5, 0.5).
+

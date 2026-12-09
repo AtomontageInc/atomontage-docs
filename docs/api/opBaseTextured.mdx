@@ -7,12 +7,32 @@ id: OpBaseTextured
 
 ## Methods
 
-### OpBaseTextured Texture(string|Asset|AssetLink|nil tex, Vec3 dir, number? scale, string|Asset|AssetLink|false|nil normal) {#OpBaseTextured-Texture-stringAssetAssetLinknil-tex-Vec3-dir-number-scale-stringAssetAssetLinkfalsenil-normal}
+### OpBaseTextured Texture(string|Asset|AssetLink|nil tex, Vec3 dir, number? scale, string|Asset|AssetLink|false|nil normal, number? normalScale) {#OpBaseTextured-Texture-stringAssetAssetLinknil-tex-Vec3-dir-number-scale-stringAssetAssetLinkfalsenil-normal-number-normalScale}
 Project an image onto the voxels (works on Add/Paint/Remove). The image replaces color; set a
 Color to tint it. Projected along `dir` (planar): lands only on the face toward `dir`, fading out on
 angled faces (decal-style). Use TriplanarTexture to cover every face without fading instead.
 
-### OpBaseTextured TriplanarTexture(string|Asset|AssetLink|nil tex, Vec3? anchor, number? scale, string|Asset|AssetLink|false|nil normal) {#OpBaseTextured-TriplanarTexture-stringAssetAssetLinknil-tex-Vec3-anchor-number-scale-stringAssetAssetLinkfalsenil-normal}
+### OpBaseTextured TriplanarTexture(string|Asset|AssetLink|nil tex, Vec3? anchor, number? scale, string|Asset|AssetLink|false|nil normal, number? normalScale) {#OpBaseTextured-TriplanarTexture-stringAssetAssetLinknil-tex-Vec3-anchor-number-scale-stringAssetAssetLinkfalsenil-normal-number-normalScale}
 Texture voxels from all three world axes, blended by surface normal (works on Add/Paint/Remove).
 The image replaces color; set a Color to tint it.
+
+### OpBaseTextured Decal(string|Asset|AssetLink|nil image, DecalOptions? opts) {#OpBaseTextured-Decal-stringAssetAssetLinknil-image-DecalOptions-opts}
+Place ONE image once, where you say: a sign, lettering, a marking, a logo (works on Add/Paint/Remove).
+Unlike Texture, the image is anchored at an explicit center, faces an explicit direction with an
+explicit up, has its own width and height in meters (so it keeps its aspect) and is not tiled.
+The image's alpha is respected: transparent pixels leave the voxels as they were, partly
+transparent ones blend, so letters with a transparent ground go straight onto a wall.
+The op's shape still decides WHICH voxels are touched - make it cover the rectangle and reach a few
+voxels behind and in front of the surface; with clamp the image stays inside its rectangle whatever
+the shape covers. Sampling is nearest-texel, one sample per voxel, no mips: author the image at one
+pixel per voxel (pixels across = width * voxels per meter) and keep it on the voxel grid.
+Legible capital height: about 5 voxels for a bold sans, 8 for a serif, 10 for a stencil face.
+```lua
+Vox:Paint(Box(c, Vec3(2.2, 0.7, 0.3))):Force(wall)
+  :Decal(signImage, &#123; center = c, normal = Vec3(0, 0, 1), width = 2, height = 0.5 &#125;):Run()
+Vox:Paint(Box(c, Vec3(3, 0.3, 1))):Force(deck)   -- floor: say where the top of the image points
+  :Decal(marking, &#123; center = c, normal = Vec3(0, 1, 0), up = Vec3(0, 0, -1), width = 2.5 &#125;):Run()
+```
+A Color tints the image. A Material given with it goes on every voxel of the shape, not only where
+the image is opaque. Texture()/TriplanarTexture() on the same op replace the decal and vice versa.
 

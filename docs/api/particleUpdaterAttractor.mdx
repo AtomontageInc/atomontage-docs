@@ -1,0 +1,24 @@
+---
+title: ParticleUpdaterAttractor
+id: ParticleUpdaterAttractor
+---
+`Client`
+`Server`
+
+## Properties
+
+### Vec3 offset {#Vec3-offset}
+The point, in meters from the emitter (world axes). Default (0, 2, 0).
+
+### number strength {#number-strength}
+m/s^2 toward the point; negative pushes away. Default 5.
+
+### number swirl {#number-swirl}
+m/s^2 around the axis through the point (sign = direction). Default 0.
+
+### Vec3 axis {#Vec3-axis}
+Axis the swirl turns around. Default up.
+
+### number radius {#number-radius}
+Both forces fade to nothing at this distance; 0 = full strength everywhere. Default 0.
+

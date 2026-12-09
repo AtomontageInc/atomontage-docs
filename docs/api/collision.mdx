@@ -28,6 +28,9 @@ Returns [Hit](Hit).
 
 ### table RaycastTo(Vec3 startPos, Vec3 endPos, boolean? readColor, boolean? readNormal, boolean? readMaterial) {#table-RaycastTo-Vec3-startPos-Vec3-endPos-boolean-readColor-boolean-readNormal-boolean-readMaterial}
 
+### table RaycastMany(Vec3[] starts, Vec3[]|Vec3 rays, boolean? readColor, boolean? readNormal, boolean? readMaterial) {#table-RaycastMany-Vec3-starts-Vec3Vec3-rays-boolean-readColor-boolean-readNormal-boolean-readMaterial}
+Casts many rays in one call. rays is one Vec3 for all starts, or an array as long as starts. Returns an array as long as starts: the nearest Hit of each ray, or false.
+
 ### Overlap[] GetOverlap(Shape? shape) {#Overlap-GetOverlap-Shape-shape}
 Checks collision between shape and geometry passed by filter.
 Returns [Overlap](Overlap).
@@ -38,6 +41,9 @@ Returns [Overlap](Overlap).
 
 ### integer maxHitCount {#integer-maxHitCount}
 Doesn't influence result, just limits returned hits table size
+
+### integer maxOverlaps {#integer-maxOverlaps}
+GetOverlap stops after this many overlaps (0 = all, the default). Order: the static world first, then dynamic objects in no particular order - use it to ask whether anything overlaps, or for any one contact, never for which one
 
 ### Shape shape {#Shape-shape}
 

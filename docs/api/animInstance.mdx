@@ -1,0 +1,66 @@
+---
+title: AnimInstance
+id: AnimInstance
+---
+`Client`
+`Server`
+
+## Methods
+
+### nil SetPart(string joint, Object? part) {#nil-SetPart-string-joint-Object-part}
+Which object the joint moves; nil for none. The object's local position and rotation are written by Apply.
+
+### nil Begin() {#nil-Begin}
+Starts a frame: forgets the layers of the previous one.
+
+### nil Layer(string filter, string clip, number phase, number? weight) {#nil-Layer-string-filter-string-clip-number-phase-number-weight}
+Puts a clip on the joints whose name matches the filter ('*' stands for any run of characters: 'Leg*', '*'). phase 0..1 runs through the clip and wraps when it loops. weight 0..1 (default 1) turns the joints only that part of the way. Layers on the same joint add up.
+
+### boolean Apply() {#boolean-Apply}
+Works out the joint chain and writes the parts' local position and rotation. A joint no layer reached is left as it is. Returns false when a part is missing or destroyed; set the parts again and call it once more.
+
+### nil Rest() {#nil-Rest}
+Puts every part in its rest pose.
+
+### nil Forget() {#nil-Forget}
+Makes the next Apply place every part afresh (after something else moved the parts).
+
+### nil Play(string clip, table? options) {#nil-Play-string-clip-table-options}
+Starts a clip that the engine then plays by itself every frame on the client, with no further call. options = &#123; speed = cycles per second (0, the default: the script sets the phase with SetPhase), phase = 0..1, weight = 0..1, filter = joint filter (default '*'), before = boolean (its rotation is applied before those of the clips started earlier instead of after) &#125;. For a clip that plays already, only the named options change. Do not also call Begin / Layer / Apply on this player.
+
+### nil SetWeight(string clip, number weight, number? fadeSeconds) {#nil-SetWeight-string-clip-number-weight-number-fadeSeconds}
+Weight of a playing clip, reached over fadeSeconds (at once without it).
+
+### nil SetPhase(string clip, number phase) {#nil-SetPhase-string-clip-number-phase}
+Where a playing clip is, 0..1 (it wraps when the clip loops). For clips the script drives itself, like a walk by distance.
+
+### nil SetSpeed(string clip, number cyclesPerSecond) {#nil-SetSpeed-string-clip-number-cyclesPerSecond}
+Speed of a playing clip.
+
+### nil Stop(string clip) {#nil-Stop-string-clip}
+Stops a playing clip; its joints stay as they are.
+
+### nil StopAll() {#nil-StopAll}
+Stops every playing clip.
+
+### nil Pause() {#nil-Pause}
+The engine stops posing this creature (its clips' clocks run on); use it while a script poses the parts itself.
+
+### nil Resume() {#nil-Resume}
+The engine poses this creature again. Call Forget too when something else moved the parts meanwhile.
+
+### nil SetBody(Object? body) {#nil-SetBody-Object-body}
+The creature's main object, used for SetMaxDistance.
+
+### nil SetMaxDistance(number meters) {#nil-SetMaxDistance-number-meters}
+Farther than this from the camera the engine leaves the parts as they are (0 = no limit). Needs SetBody.
+
+### boolean NeedsParts() {#boolean-NeedsParts}
+True when the engine found a part missing or destroyed the last time it posed this creature; set the parts again.
+
+### nil SetTimeScale(number scale) {#nil-SetTimeScale-number-scale}
+Multiplies the speed of every playing clip of this creature (0 holds them still, 1 is normal).
+
+### boolean ApplyNow() {#boolean-ApplyNow}
+Poses the creature now from its playing clips, whatever its distance and also while paused. For tests and tools; the engine does this every frame by itself.
+

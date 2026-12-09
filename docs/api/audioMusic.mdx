@@ -17,6 +17,15 @@ Pause the music
 ### nil Stop() {#nil-Stop}
 Stop the music
 
+### nil FadeTo(number volume, number seconds) {#nil-FadeTo-number-volume-number-seconds}
+Moves the volume to this value over the seconds while the music plays, on an equal-power curve. Setting volume or Stop ends the fade.
+
+### nil FadeIn(number seconds, number? volume) {#nil-FadeIn-number-seconds-number-volume}
+From silence to volume (default: the track's volume, or 1 if that is 0).
+
+### nil FadeOut(number seconds) {#nil-FadeOut-number-seconds}
+To silence, then stops the music. To change tracks smoothly use Audio:PlayMusic's crossfade instead.
+
 ## Properties
 
 ### number volume {#number-volume}
@@ -36,4 +45,7 @@ Set to true for looping.
 ### number playbackPos {#number-playbackPos}
 
 ### number playbackLength {#number-playbackLength}
+
+### boolean fading {#boolean-fading}
+True while a FadeTo / FadeIn / FadeOut (or a crossfade) runs.
 

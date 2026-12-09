@@ -1,0 +1,18 @@
+---
+title: ParticleEmitterTime
+id: ParticleEmitterTime
+---
+`Client`
+`Server`
+
+## Properties
+
+### Range delay {#Range-delay}
+Seconds between two emits, picked at random in the range for each emit. 0 emits once per update step. Default Range(0.05, 0.1). Returns a copy: assign a whole Range to change it.
+
+### Rangei count {#Rangei-count}
+Particles per emit, picked at random in the range. Default Rangei(1, 2).
+
+### Range emitsPerSecond {#Range-emitsPerSecond}
+The same setting as delay, as a rate: Range(1 / delay.b, 1 / delay.a). 0 stands for delay 0 (once per update step). Default Range(10, 20).
+

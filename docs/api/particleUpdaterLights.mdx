@@ -1,0 +1,42 @@
+---
+title: ParticleUpdaterLights
+id: ParticleUpdaterLights
+---
+`Client`
+`Server`
+
+## Properties
+
+### integer maxLights {#integer-maxLights}
+Most particles of this system that carry a light at once, 1 to 64. Default 4. Every client also caps all particle lights together (128) and lights only systems whose reach is in view.
+
+### string selection {#string-selection}
+'Spread' (default): every Nth particle by id, so a particle keeps its light all its life. 'Brightest': the brightest particles this frame (lights may hop between particles).
+
+### number intensity {#number-intensity}
+Light strength, times the color. >= 0, default 1.
+
+### number radius {#number-radius}
+Meters the light reaches; it fades to nothing there. Default 4.
+
+### number inner {#number-inner}
+Meters around the particle at full strength. Default 0.
+
+### number falloff {#number-falloff}
+How the light fades from the inner radius to the radius: (1 - t)^falloff. 0.1 to 16, default 2.
+
+### boolean useParticleColor {#boolean-useParticleColor}
+true (default): the light has the particle's current color; false: color.
+
+### Color color {#Color-color}
+The light color when useParticleColor is false. Default orange (1, 0.6, 0.25).
+
+### boolean fadeWithAlpha {#boolean-fadeWithAlpha}
+Light times the particle's alpha, so it fades out with the particle. Default true.
+
+### boolean scaleWithSize {#boolean-scaleWithSize}
+Radius times the particle's size / start size (Size over Lifetime shrinks or grows the light). Default false.
+
+### Interp curve {#Interp-curve}
+Intensity (0..1) over the particle's life. Default: fades in by 10%, full, fades out from 70%. Returns a copy.
+

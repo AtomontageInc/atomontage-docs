@@ -53,7 +53,14 @@ Adds an InterpEdit (Interp curve editor) widget.
 
 ### nil FocusWidget(Widget? widget) {#nil-FocusWidget-Widget-widget}
 
-### boolean ClickWidget(Widget widget) {#boolean-ClickWidget-Widget-widget}
+### Widget? GetFocusedWidget() {#Widget-GetFocusedWidget}
+Returns the widget that has the focus (the one focus there is, see FocusWidget: where key/text input goes; a click moves it, a click on no widget clears it), or nil. Each call returns a new Lua object: == compares two of them, but one is no use as a table key - ask widget.hasFocusWithin instead. A focused widget gets every key (bubbling up its parents' onKeyDownEx), with two exceptions: while the game has the mouse captured (Input:GetRelativeMouseMode()) only an Inputbox still gets keys, and while the app window has no OS focus no key arrives at all (the focus itself is kept). The UI-wide mouse focus is NOT needed for keys and has no Lua getter: losing it (clicking out of the UI, pressing a key with the pointer over the 3D view, the game capturing the mouse) clears this focus, so it reads nil then.
+
+### boolean ClickWidget(Widget widget, integer? button) {#boolean-ClickWidget-Widget-widget-integer-button}
+Synthesises a click on a widget and returns whether it landed. button: 1 = left (default, fires onPressEx), 3 = right (fires onRightPressEx), 2 = middle, 4 and 5 = the side buttons (fire onAuxPressEx), as a real click with that button does. Hit-tests the widget's centre where it is drawn (moved by any translate or scale on it and its parents, as a real click sees it) and runs the same focus/press/release path a real mouse click does, so an occluded, hidden, disabled or never-laid-out widget, or one translated out of its parent's area, returns false instead of firing - which is what makes it usable as a test assertion. The press resolves to the deepest widget at that point and bubbles like a real click, so clicking a Button works whether or not it has inner panels. Uses no OS cursor state: it does not move the user's mouse and is not defeated by it.
+
+### boolean HoverWidget(Widget widget) {#boolean-HoverWidget-Widget-widget}
+Puts the UI pointer on a widget's centre and hovers it, as a mouse resting there does: hover colour, onHover, the tooltip timer, the cursor shape. Returns false, hovering nothing new, when a real pointer could not rest on it: hidden, disabled, never laid out, or covered at its centre. UI:HoveredWidget() then returns the deepest widget there, so walk its parents to find yours. Moves only the UI's pointer: the OS cursor and Input:MousePos stay put, and the next real mouse move over the window takes the hover back. Use it instead of Input:InjectMousePos for UI, whose fractions are of the 3D viewport, not the window.
 
 ### boolean CanMoveWidgetInto(Widget widget, Widget target) {#boolean-CanMoveWidgetInto-Widget-widget-Widget-target}
 
@@ -74,6 +81,9 @@ Adds an InterpEdit (Interp curve editor) widget.
 ### nil ExternalDragEnd() {#nil-ExternalDragEnd}
 
 ### nil SetDragLabel(string name, string? type) {#nil-SetDragLabel-string-name-string-type}
+
+### nil SetDragPreview(boolean show) {#nil-SetDragPreview-boolean-show}
+Whether the drag that is being started shows the preview plate or picture next to the pointer - call it from an onDragStart handler. Pass false when the source marks the drop itself (a reorder line in a list). Reset to true at the start of every drag.
 
 ### Window WindowByName(string name) {#Window-WindowByName-string-name}
 
@@ -154,6 +164,12 @@ Adds an InterpEdit (Interp curve editor) widget.
 ### boolean alwaysRedraw {#boolean-alwaysRedraw}
 
 ### boolean useFrameBuffers {#boolean-useFrameBuffers}
+
+### integer frameBufferMaxPixels {#integer-frameBufferMaxPixels}
+Window cache: the largest window (in pixels) cached in 'auto' mode; default 4194304. Windows over half the screen are not cached in 'auto' either.
+
+### integer frameBufferStableFrames {#integer-frameBufferStableFrames}
+Window cache: how many frames a window's content must stay unchanged before 'auto' caches it; default 3.
 
 ### any NoValue {#any-NoValue}
 

@@ -52,3 +52,9 @@ Subtract the exact shape of the object passed from something
 ### OpSmoothNormals SmoothNormals(opTarget target) {#OpSmoothNormals-SmoothNormals-opTarget-target}
 Smooth surface normals without changing voxel geometry.
 
+### OpSmoothNormals SharpNormals(opTarget target) {#OpSmoothNormals-SharpNormals-opTarget-target}
+Rebuild surface normals SHARP from the voxels themselves (3x3x3 kernel), without changing
+voxel geometry. For hard-edged content whose normals are already soft: built before Add was
+sharp by default, sculpted, or pasted. Do not run it over round shapes: every voxel step of a
+curve becomes a facet.
+

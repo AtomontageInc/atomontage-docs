@@ -17,6 +17,15 @@ Pause the sound
 ### nil Stop() {#nil-Stop}
 Stop the sound
 
+### nil FadeTo(number volume, number seconds) {#nil-FadeTo-number-volume-number-seconds}
+Moves the volume to this value over the seconds while the sound plays (a paused one waits), on an equal-power curve. A new fade replaces the running one; setting volume or Stop ends it. 0 seconds = at once.
+
+### nil FadeIn(number seconds, number? volume) {#nil-FadeIn-number-seconds-number-volume}
+From silence to volume (default: the sound's volume, or 1 if that is 0). Right after PlaySound it starts silent: Audio:PlaySound(snd, pos, 0.8, true):FadeIn(2).
+
+### nil FadeOut(number seconds) {#nil-FadeOut-number-seconds}
+To silence, then stops the sound.
+
 ## Properties
 
 ### Vec3 pos {#Vec3-pos}
@@ -44,6 +53,39 @@ Set to true for looping.
 
 ### number attenuation {#number-attenuation}
 
+### number priority {#number-priority}
+Multiplies the sound's loudness when the device picks which sounds get a voice (default 1). Raise it for sounds that must be heard even in a crowd (UI, the player's own shots).
+
+### string group {#string-group}
+The mixer group: "sfx" (default), "ui", "ambience", "voice" or "music". Sets the group volume, reverb send and ducking the sound gets (a "voice" sound ducks the others while it plays, see Audio:SetDucking).
+
+### Vec3 direction {#Vec3-direction}
+The way a directional sound faces (a speaker, a loudspeaker on a wall); zero (default) = the same in every direction. Local to followObject when the sound follows one (it turns with it), else world space (listener space for relativePos).
+
+### number coneInnerAngle {#number-coneInnerAngle}
+Degrees, the whole cone around direction where the sound is at full volume (default 360).
+
+### number coneOuterAngle {#number-coneOuterAngle}
+Degrees, the whole cone outside which the sound is at coneOuterVolume (default 360); in between the volume goes down in proportion.
+
+### number coneOuterVolume {#number-coneOuterVolume}
+Volume outside coneOuterAngle, 0..1 (default 0).
+
+### number reverb {#number-reverb}
+How much of the sound goes to the room's reverb (Audio.reverb), 0..1, x its group's reverb send (default 1).
+
+### number doppler {#number-doppler}
+How much Doppler this sound gets, x Audio.dopplerFactor (default 1, 0 = none).
+
+### boolean? occlusion {#boolean-occlusion}
+Whether the sound is muffled behind walls: true, false, or nil (default) = as its group says (Audio:SetGroupOcclusion). A relativePos sound never is.
+
+### number occluded {#number-occluded}
+How occluded the sound is now, 0 (clear) .. 1 (behind a thick wall).
+
+### boolean virtual {#boolean-virtual}
+True while the sound plays without a voice: too quiet, or louder sounds hold all of them. It keeps its playback position and gets a voice when it becomes loud enough.
+
 ### boolean playing {#boolean-playing}
 
 ### boolean paused {#boolean-paused}
@@ -53,4 +95,7 @@ Set to true for looping.
 ### number playbackPos {#number-playbackPos}
 
 ### number playbackLength {#number-playbackLength}
+
+### boolean fading {#boolean-fading}
+True while a FadeTo / FadeIn / FadeOut runs.
 

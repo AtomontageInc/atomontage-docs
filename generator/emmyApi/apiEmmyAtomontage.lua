@@ -338,10 +338,14 @@ Callbacks = {}
 
 --- @alias componentType
 ---| '"Camera"'
+---| '"CollisionShape"'
+---| '"Joint"'
 ---| '"Mesh"'
+---| '"Particles"'
 ---| '"PointLight"'
 ---| '"RigidBody"'
 ---| '"Script"'
+---| '"SpotLight"'
 ---| '"VoxelData"'
 
 --- @alias opTarget Shape|Object|Object[]
@@ -372,6 +376,14 @@ function AE:IsServerApp() end
 --- @return boolean
 function AE:IsStudioApp() end
 
+--[[
+Returns true in the standalone desktop app (launched without options, --standalone or a --standalone-* dev flavour): the client that connects to its own local server, and that server. False for a browser client or a client connecting to a remote server.
+
+[View Documentation](https://docs.atomontage.com/api/AE#boolean-IsStandaloneApp)
+]]
+--- @return boolean
+function AE:IsStandaloneApp() end
+
 --- @return boolean
 function AE:OnServer() end
 
@@ -397,6 +409,15 @@ Switches the garbage collector of the calling Lua state to 'generational' or 'in
 --- @param mode string
 --- @return nil
 function AE:SetLuaGCMode(mode) end
+
+--[[
+Where the young (minor) collections of the calling Lua state spent their time since the last reset: 'collections', 'freed' and 'kept' (objects swept), 'remarkedOld', 'finalizers' (__gc calls) and 'phases', an array of { name, ms, work, tables, userdata, luaClosures, cClosures, protos, threads } with the summed time and the objects traversed per phase. Pass true to reset after reading. A diagnostic for engine work on garbage collection cost.
+
+[View Documentation](https://docs.atomontage.com/api/AE#table-GetLuaGCProfile-boolean-reset)
+]]
+--- @param reset boolean?
+--- @return table
+function AE:GetLuaGCProfile(reset) end
 
 --- @return number
 function AE:GetDisplayScale() end
@@ -455,6 +476,49 @@ Lists all engine profiler timer **names** under a prefix — use it to discover 
 --- @return table
 function AE:GetLogTimers(namePrefix) end
 
+--[[
+Per-frame statistics of the engine's timed scopes (AE_LOG_TIME_SCOPE) whose names start with the given prefix, summed over all threads, over the last 300 frames; frames a scope did not run in count as 0. An array of tables with 'name', 'lastMs', 'avgMs', 'p95Ms', 'maxMs', 'avgCalls' (calls per frame) and 'frames' (frames covered).
+
+[View Documentation](https://docs.atomontage.com/api/AE#table-GetScopeTimerStats-string-namePrefix)
+]]
+--- @param namePrefix string
+--- @return table
+function AE:GetScopeTimerStats(namePrefix) end
+
+--[[
+The last frames (up to 20, newest first; with worst = true the 10 longest since the start or ClearFrameSpikes, longest first) that took at least 'AELog/Spike/Factor' (default 2) times the median frame and at least 'AELog/Spike/Min ms' (default 50; both settable with SetLogValue). An array of tables with 'frame', 'ageS' (seconds ago), 'frameMs', 'typicalMs' and 'scopes': the timed scopes (AE_LOG_TIME_SCOPE, Lua scripts as Lua/<script>/<phase>) that spent the most time themselves in the frame, all threads summed, as tables with 'name', 'selfMs' (not counting the scopes nested in it; they are sorted by it), 'ms' (with them), 'calls' and 'maxMs' (longest single call).
+
+[View Documentation](https://docs.atomontage.com/api/AE#table-GetFrameSpikes-boolean-worst)
+]]
+--- @param worst boolean?
+--- @return table
+function AE:GetFrameSpikes(worst) end
+
+--[[
+Forgets the frame spikes GetFrameSpikes returns, the 10 longest included.
+
+[View Documentation](https://docs.atomontage.com/api/AE#nil-ClearFrameSpikes)
+]]
+--- @return nil
+function AE:ClearFrameSpikes() end
+
+--[[
+Records every timed scope (AE_LOG_TIME_SCOPE) of all threads of this process, and its frames, for the given number of seconds, then writes them as a Chrome trace to the returned path in the userData Traces folder (open it in https://ui.perfetto.dev). Returns nil while a recording is already running.
+
+[View Documentation](https://docs.atomontage.com/api/AE#string-StartTrace-number-seconds)
+]]
+--- @param seconds number
+--- @return string?
+function AE:StartTrace(seconds) end
+
+--[[
+True while a StartTrace recording runs.
+
+[View Documentation](https://docs.atomontage.com/api/AE#boolean-IsTraceRecording)
+]]
+--- @return boolean
+function AE:IsTraceRecording() end
+
 --- @param name string
 --- @param defaultVal number?
 --- @return number
@@ -503,6 +567,26 @@ function AE:GetScriptMetadata(asset) end
 --- @return string error
 function AE:SaveScriptMetadata(asset, table, version) end
 
+--[[
+The Lua file's text as it is on disk on this side, a stamp of that content (pass it to SaveScriptSource), whether SaveScriptSource can write it (server only, writable asset source), and an error (empty on success). Errors when asset is not a LuaFile asset.
+
+[View Documentation](https://docs.atomontage.com/api/AE#string-text-string-stamp-boolean-editable-string-error-ReadScriptSource-AssetAssetLink-asset)
+]]
+--- @param asset Asset|AssetLink
+--- @return string text, string stamp, boolean editable, string error
+function AE:ReadScriptSource(asset) end
+
+--[[
+Server: writes the Lua file's text; the script hot-reloads as for any edit on disk. Refuses when the file's content no longer matches stamp (from ReadScriptSource or the last save) and returns the current stamp, so saving again with it overwrites; an empty stamp always overwrites. Called from a UI window RPC, the sending client must hold Edit permission. Returns an empty error and the new stamp on success.
+
+[View Documentation](https://docs.atomontage.com/api/AE#string-error-string-stamp-SaveScriptSource-AssetAssetLink-asset-string-text-string-stamp)
+]]
+--- @param asset Asset|AssetLink
+--- @param text string
+--- @param stamp string
+--- @return string error, string stamp
+function AE:SaveScriptSource(asset, text, stamp) end
+
 --- @param asset Asset|AssetLink
 --- @return string
 function AE:AssetPathInMontage(asset) end
@@ -519,6 +603,16 @@ function AE:GetTextureForImage(image) end
 --- @return Asset
 function AE:MakeTextureForImage(image) end
 
+--[[
+Writes a smaller copy of an Image asset NEXT TO it - '<image name>.jpg' or '.webp' in the same folder, a number added when that name is taken - registers it as a new Image asset (its own id) and returns it. The original is left as it is: point its users at the copy, then delete it (Server:DeleteMontageAsset). opts: format 'jpg' (default) or 'webp'; quality 1-100 (default 85 for jpg, 80 for webp; for lossless webp it trades encode time for size); lossless = true (webp only) keeps every pixel exact - for masks and data images; nearLossless = 0-99 (webp only; 100 = off) is the lossless coder with each value nudged slightly first, lower = smaller - for normal maps, where lossy webp bends normals by ~4 deg on average and up to 40 (it halves colour resolution) while nearLossless 60 stays under 3 deg at ~60% of the PNG; maxSize = the longest side in pixels it is shrunk to (0 or absent = keep the size; never enlarges); dropAlpha = true to write a jpg of an image that has transparent pixels anyway (JPEG has no alpha, they come out opaque; webp keeps alpha). Returns nil and logs why when a jpg is asked for an image with transparent pixels and dropAlpha is not set, the image cannot be decoded (a 16-bit or HDR source is first converted to 8 bits), or the copy cannot be written (folder outside every asset source, or not writable). Errors for 'webp' in a browser (WASM) client, which has no WebP encoder: encode on the server. For photos, painted and generated pictures, backgrounds, colour textures and decals: a 1024 px generated PNG of 2 MB comes out at a few hundred KB with no visible loss. Lossy formats are not for normal maps, masks or data images, where the loss shows. Decodes the whole image on the calling thread: call it once per image, not per frame.
+
+[View Documentation](https://docs.atomontage.com/api/AE#Asset-ReencodeImage-AssetAssetLink-image-table-opts)
+]]
+--- @param image Asset|AssetLink
+--- @param opts table?
+--- @return Asset?
+function AE:ReencodeImage(image, opts) end
+
 --- @param image Asset|AssetLink
 --- @return table
 function AE:GetImageSupport(image) end
@@ -533,6 +627,52 @@ function AE:GetThumbnailForAsset(asset) end
 
 --- @return integer
 function AE:GetAssetsChangeCounter() end
+
+--[[
+True for an asset source backed by cloud storage (S3) - Common Assets on the server - which RefreshAssetSource can re-list. False for local folder sources (the file watcher keeps those current) and for unknown names.
+
+[View Documentation](https://docs.atomontage.com/api/AE#boolean-CanRefreshAssetSource-string-sourceName)
+]]
+--- @param sourceName string
+--- @return boolean
+function AE:CanRefreshAssetSource(sourceName) end
+
+--[[
+Cloud (S3) asset sources list their bucket folder once at startup; this lists it again in background. When it finishes, files added there since register as assets (their sidecar .zma must be uploaded too), changed ones refresh (their cached payload counts as not downloaded) and removed ones unregister; AE:GetAssetsChangeCounter changes, so listings refresh by themselves. Returns false for a non-cloud source, before the source has its first listing, or while a refresh is already running.
+
+[View Documentation](https://docs.atomontage.com/api/AE#boolean-RefreshAssetSource-string-sourceName)
+]]
+--- @param sourceName string
+--- @return boolean
+function AE:RefreshAssetSource(sourceName) end
+
+--[[
+True while a RefreshAssetSource of that source is running (listing, then downloading the changed .zma sidecars).
+
+[View Documentation](https://docs.atomontage.com/api/AE#boolean-IsAssetSourceRefreshing-string-sourceName)
+]]
+--- @param sourceName string
+--- @return boolean
+function AE:IsAssetSourceRefreshing(sourceName) end
+
+--[[
+Makes a cloud (S3) asset source refresh by itself every this many seconds; 0 turns it off (the default). Kept by the engine across Lua resets. The editor sets it for Common Assets while any client is in edit control and clears it otherwise, so play sessions never list the bucket. Returns false for a non-cloud source.
+
+[View Documentation](https://docs.atomontage.com/api/AE#boolean-SetAssetSourceRefreshInterval-string-sourceName-number-seconds)
+]]
+--- @param sourceName string
+--- @param seconds number
+--- @return boolean
+function AE:SetAssetSourceRefreshInterval(sourceName, seconds) end
+
+--[[
+The interval set by SetAssetSourceRefreshInterval, in seconds; 0 when off or for a non-cloud source.
+
+[View Documentation](https://docs.atomontage.com/api/AE#number-GetAssetSourceRefreshInterval-string-sourceName)
+]]
+--- @param sourceName string
+--- @return number
+function AE:GetAssetSourceRefreshInterval(sourceName) end
 
 --- @param typeName string
 --- @return integer
@@ -580,6 +720,272 @@ function AE:GetVideoMode() end
 --- @param opts table
 --- @return boolean
 function AE:SetVideoMode(opts) end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance)
+]]
+--- @class AnimInstance
+AnimInstance = {}
+
+--[[
+Which object the joint moves; nil for none. The object's local position and rotation are written by Apply.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetPart-string-joint-Object-part)
+]]
+--- @param joint string
+--- @param part Object?
+--- @return nil
+function AnimInstance:SetPart(joint, part) end
+
+--[[
+Starts a frame: forgets the layers of the previous one.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Begin)
+]]
+--- @return nil
+function AnimInstance:Begin() end
+
+--[[
+Puts a clip on the joints whose name matches the filter ('*' stands for any run of characters: 'Leg*', '*'). phase 0..1 runs through the clip and wraps when it loops. weight 0..1 (default 1) turns the joints only that part of the way. Layers on the same joint add up.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Layer-string-filter-string-clip-number-phase-number-weight)
+]]
+--- @param filter string
+--- @param clip string
+--- @param phase number
+--- @param weight number?
+--- @return nil
+function AnimInstance:Layer(filter, clip, phase, weight) end
+
+--[[
+Works out the joint chain and writes the parts' local position and rotation. A joint no layer reached is left as it is. Returns false when a part is missing or destroyed; set the parts again and call it once more.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#boolean-Apply)
+]]
+--- @return boolean
+function AnimInstance:Apply() end
+
+--[[
+Puts every part in its rest pose.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Rest)
+]]
+--- @return nil
+function AnimInstance:Rest() end
+
+--[[
+Makes the next Apply place every part afresh (after something else moved the parts).
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Forget)
+]]
+--- @return nil
+function AnimInstance:Forget() end
+
+--[[
+Starts a clip that the engine then plays by itself every frame on the client, with no further call. options = { speed = cycles per second (0, the default: the script sets the phase with SetPhase), phase = 0..1, weight = 0..1, filter = joint filter (default '*'), before = boolean (its rotation is applied before those of the clips started earlier instead of after) }. For a clip that plays already, only the named options change. Do not also call Begin / Layer / Apply on this player.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Play-string-clip-table-options)
+]]
+--- @param clip string
+--- @param options table?
+--- @return nil
+function AnimInstance:Play(clip, options) end
+
+--[[
+Weight of a playing clip, reached over fadeSeconds (at once without it).
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetWeight-string-clip-number-weight-number-fadeSeconds)
+]]
+--- @param clip string
+--- @param weight number
+--- @param fadeSeconds number?
+--- @return nil
+function AnimInstance:SetWeight(clip, weight, fadeSeconds) end
+
+--[[
+Where a playing clip is, 0..1 (it wraps when the clip loops). For clips the script drives itself, like a walk by distance.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetPhase-string-clip-number-phase)
+]]
+--- @param clip string
+--- @param phase number
+--- @return nil
+function AnimInstance:SetPhase(clip, phase) end
+
+--[[
+Speed of a playing clip.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetSpeed-string-clip-number-cyclesPerSecond)
+]]
+--- @param clip string
+--- @param cyclesPerSecond number
+--- @return nil
+function AnimInstance:SetSpeed(clip, cyclesPerSecond) end
+
+--[[
+Stops a playing clip; its joints stay as they are.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Stop-string-clip)
+]]
+--- @param clip string
+--- @return nil
+function AnimInstance:Stop(clip) end
+
+--[[
+Stops every playing clip.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-StopAll)
+]]
+--- @return nil
+function AnimInstance:StopAll() end
+
+--[[
+The engine stops posing this creature (its clips' clocks run on); use it while a script poses the parts itself.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Pause)
+]]
+--- @return nil
+function AnimInstance:Pause() end
+
+--[[
+The engine poses this creature again. Call Forget too when something else moved the parts meanwhile.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-Resume)
+]]
+--- @return nil
+function AnimInstance:Resume() end
+
+--[[
+The creature's main object, used for SetMaxDistance.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetBody-Object-body)
+]]
+--- @param body Object?
+--- @return nil
+function AnimInstance:SetBody(body) end
+
+--[[
+Farther than this from the camera the engine leaves the parts as they are (0 = no limit). Needs SetBody.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetMaxDistance-number-meters)
+]]
+--- @param meters number
+--- @return nil
+function AnimInstance:SetMaxDistance(meters) end
+
+--[[
+True when the engine found a part missing or destroyed the last time it posed this creature; set the parts again.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#boolean-NeedsParts)
+]]
+--- @return boolean
+function AnimInstance:NeedsParts() end
+
+--[[
+Multiplies the speed of every playing clip of this creature (0 holds them still, 1 is normal).
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#nil-SetTimeScale-number-scale)
+]]
+--- @param scale number
+--- @return nil
+function AnimInstance:SetTimeScale(scale) end
+
+--[[
+Poses the creature now from its playing clips, whatever its distance and also while paused. For tests and tools; the engine does this every frame by itself.
+
+[View Documentation](https://docs.atomontage.com/api/AnimInstance#boolean-ApplyNow)
+]]
+--- @return boolean
+function AnimInstance:ApplyNow() end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore)
+]]
+--- @class AnimStore
+AnimStore = {}
+
+--[[
+True once the kind's rig has been defined in this Lua state.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#boolean-HasKind-string-kind)
+]]
+--- @param kind string
+--- @return boolean
+function AnimStore:HasKind(kind) end
+
+--[[
+Defines the joints of a kind of creature, once; later calls for the same kind return false and change nothing. rig = { scale = number, origin = Vec3, order = { joint names, a parent before its children }, joints = { [name] = { pivot = Vec3, parent = string?, noPart = boolean? } }, frame = Quat? }. pivot and origin are in the model's own coordinates, scale turns them into the main object's local units, frame is how the whole model is turned inside the main object. A joint with noPart = true moves no object itself, only the joints that hang from it (a whole body rolling about a point).
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#boolean-DefineRig-string-kind-table-rig)
+]]
+--- @param kind string
+--- @param rig table
+--- @return boolean
+function AnimStore:DefineRig(kind, rig) end
+
+--[[
+Adds named poses: { [poseName] = { [jointName] = { rx, ry, rz, ox, oy, oz } } }: angles in degrees as for Quat.Euler, from the rest pose, then optionally how far the joint is shifted from its place (in the main object's local units, in the frame of the joint it hangs from). A joint that is not listed, or has only zeros, is not moved by the pose. A name that exists is kept as it is.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#nil-DefinePoses-string-kind-table-poses)
+]]
+--- @param kind string
+--- @param poses table
+--- @return nil
+function AnimStore:DefinePoses(kind, poses) end
+
+--[[
+Names an ordered run of poses (loops by default). Returns false when the clip exists already.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#boolean-DefineClip-string-kind-string-clip-table-poseNames-boolean-loops)
+]]
+--- @param kind string
+--- @param clip string
+--- @param poseNames table
+--- @param loops boolean?
+--- @return boolean
+function AnimStore:DefineClip(kind, clip, poseNames, loops) end
+
+--[[
+A player for one creature of this kind. Give it the part objects with SetPart.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#AnimInstance-Attach-string-kind)
+]]
+--- @param kind string
+--- @return AnimInstance
+function AnimStore:Attach(kind) end
+
+--[[
+Makes a whole object spin, bob and sway where it lies (a pickup, a gem, a hanging thing), each frame on the client with no further call. options = { pos = Vec3 and rot = Quat: where it rests in the world (default: where it is now), spin = degrees a second about spinAxis (its own axis, default up), turn = degrees a second about the world's vertical whatever its tilt, pivot = Vec3 from the point it turns about to its origin (in its own turned frame, world units), bob = meters it rises above its place and sinks back, bobPeriod = seconds (default 2), sway = degrees it rocks either way about swayAxis (default forward), swayPeriod = seconds (default 3), phase = 0..1 where the bob and sway start, maxDistance = meters from the camera beyond which it is left as it is, angle = the spin's angle now }. Call it again to change something: options not named keep their value. Client only: returns false on a server, which leaves the object at rest.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#boolean-Idle-Object-object-table-options)
+]]
+--- @param object Object
+--- @param options table?
+--- @return boolean
+function AnimStore:Idle(object, options) end
+
+--[[
+Ends an object's idle motion; it stays as it is, and takes the server's transform again if it did before.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#nil-StopIdle-Object-object)
+]]
+--- @param object Object
+--- @return nil
+function AnimStore:StopIdle(object) end
+
+--[[
+How many objects have an idle motion.
+
+[View Documentation](https://docs.atomontage.com/api/AnimStore#integer-GetIdleCount)
+]]
+--- @return integer
+function AnimStore:GetIdleCount() end
 
 --[[
 `Client`
@@ -704,7 +1110,123 @@ function AssetLink(asset) end
 --- @field masterVolume number Audio volume in range 0 - 1.
 --- @field soundVolume number Audio volume in range 0 - 1.
 --- @field musicVolume number Audio volume in range 0 - 1.
+--- @field maxVoices integer Sounds that hold a real voice at once (default 64 desktop, 48 web, Android and iOS). Every playing sound is ranked by volume x distance falloff x priority each frame; the loudest get the voices, the rest play silently (virtual) and take a voice when they become loud enough. Sounds below -60 dB or beyond their maxDistance never hold one.
+--- @field soundMemoryBudget number Megabytes of decoded sounds kept in memory (default 256 desktop, 96 web, Android and iOS). Past it the least recently played sounds that nothing is playing are freed; they decode again when played. Files longer than 20 s stream instead of being decoded whole; the compressed copy they stream from counts.
+--- @field duckAttack number Seconds (time constant) a group takes to duck when a sound of a group that ducks it starts (default 0.15). See SetDucking.
+--- @field duckRelease number Seconds (time constant) a ducked group takes to come back after the ducking sounds end (default 0.6).
+--- @field dopplerFactor number Doppler strength (default 1, 0 = off): a sound moving toward the listener plays higher, away lower. Velocities come from how the sounds (and followed objects) and the camera move each frame; AudioSource.velocity overrides a sound's own. A jump faster than 250 m/s counts as a teleport, not movement.
+--- @field speedOfSound number Meters per second for Doppler (default 343.3). Lower it to exaggerate the effect.
+--- @field reverb string The room's reverb: an EFX preset name from GetReverbPresets ("cave", "hallway", "concerthall", "underwater"...), or "off" (default). A change fades over reverbFade seconds. Every sound sends to it by its AudioSource.reverb x its group's reverb send (ui and music send nothing by default). In the browser it is a WebAudio convolution reverb built from the same preset numbers: close to the desktop sound, not identical.
+--- @field reverbVolume number Volume of the reverb, 0..1 (default 1).
+--- @field reverbFade number Seconds a reverb change takes (default 1).
+--- @field reverbSupported boolean (readonly) True when this platform plays reverb: OpenAL EFX on desktop and Android, a WebAudio convolution reverb in the browser.
+--- @field listenerObject Object? Where sounds are heard from: nil (default) = the camera; an object = its position + listenerOffset, for a third-person game hearing from the character (the camera still sets which way is left and right). Use an object this client moves itself (its own character): a client does not see where the server moves objects. Distance, panning, Doppler, occlusion and Reverb Zones all follow it. Cleared when the object is destroyed.
+--- @field listenerOffset Vec3 Added to listenerObject's position, world space (e.g. Vec3(0, 1.6, 0) for head height over a character's feet). Default (0, 0, 0).
+--- @field occlusion boolean Sounds behind walls get quieter and muffled (default true). Rays from the camera to each sound and to points around it, against the static voxels this client has streamed (characters, vehicles and other moving objects do not block); a sound half hidden behind a corner is half occluded, a thick wall muffles more than a thin one. Each sound is probed about 10 times a second, and the change is smoothed. Per group: SetGroupOcclusion (ui and music off); per sound: AudioSource.occlusion.
+--- @field occlusionVolume number Volume of a fully occluded sound, 0..1 (default 0.5).
+--- @field occlusionHighs number Volume of a fully occluded sound's high frequencies on top of occlusionVolume, 0..1 (default 0.1): the muffled sound through a wall. An EFX low-pass on desktop and Android, a WebAudio high shelf at 5 kHz in the browser.
 Audio = {}
+
+--[[
+Volume of a sound group: "sfx" (the default of every sound), "ui", "ambience", "voice" or "music" (the music track, and sounds put in it). Multiplies soundVolume (musicVolume for the track). A group's volume also counts when the device picks which sounds get a voice.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-SetGroupVolume-string-group-number-volume)
+]]
+--- @param group string
+--- @param volume number
+--- @return nil
+function Audio:SetGroupVolume(group, volume) end
+
+--- @param group string
+--- @return number
+function Audio:GetGroupVolume(group) end
+
+--[[
+How much a group's sounds send to the reverb, 0..1 (default 1; ui and music 0).
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-SetGroupReverb-string-group-number-send)
+]]
+--- @param group string
+--- @param send number
+--- @return nil
+function Audio:SetGroupReverb(group, send) end
+
+--- @param group string
+--- @return number
+function Audio:GetGroupReverb(group) end
+
+--[[
+Whether a group's sounds are muffled behind walls (default true; ui and music false). AudioSource.occlusion overrides it per sound.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-SetGroupOcclusion-string-group-boolean-on)
+]]
+--- @param group string
+--- @param on boolean
+--- @return nil
+function Audio:SetGroupOcclusion(group, on) end
+
+--- @param group string
+--- @return boolean
+function Audio:GetGroupOcclusion(group) end
+
+--[[
+While a sound of group plays (louder than -30 dB at the listener), the target group goes down to volume (1 = no ducking), over duckAttack and back over duckRelease. Default: voice ducks sfx to 0.35, ambience to 0.3 and music to 0.25; a voice chat speaker ducks only while they talk. Example: Audio:SetDucking("voice", "music", 0.2).
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-SetDucking-string-group-string-target-number-volume)
+]]
+--- @param group string
+--- @param target string
+--- @param volume number
+--- @return nil
+function Audio:SetDucking(group, target, volume) end
+
+--- @param group string
+--- @param target string
+--- @return number
+function Audio:GetDucking(group, target) end
+
+--[[
+Every group now: { sfx = { volume, reverb, duck (the gain ducking gives it now, 1 = not ducked), occlusion }, ui = ..., ... }.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#table-GetGroups)
+]]
+--- @return table
+function Audio:GetGroups() end
+
+--[[
+The reverb preset names (empty where reverbSupported is false).
+
+[View Documentation](https://docs.atomontage.com/api/Audio#string-GetReverbPresets)
+]]
+--- @return string[]
+function Audio:GetReverbPresets() end
+
+--[[
+Two presets at once, blended at t (0 = all a, 1 = all b): call it as t changes, e.g. while walking from one room into the next (the Reverb Zone component does). Moving t follows at once; a new pair of presets eases in over reverbFade. reverb then reads the nearer of the two; setting reverb ends the mix.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-SetReverbMix-string-a-string-b-number-t)
+]]
+--- @param a string
+--- @param b string
+--- @param t number
+--- @return nil
+function Audio:SetReverbMix(a, b, t) end
+
+--[[
+The blend SetReverbMix set: { a, b, t }, or nil when reverb is a single preset.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#table-GetReverbMix)
+]]
+--- @return table?
+function Audio:GetReverbMix() end
+
+--[[
+Where sounds are heard from this frame: the camera, or listenerObject + listenerOffset.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#Vec3-GetListenerPosition)
+]]
+--- @return Vec3
+function Audio:GetListenerPosition() end
 
 --[[
 Play a sound at a position, with volume and loop. Only single channel audio.
@@ -727,21 +1249,26 @@ function Audio:PlaySound(sound, position, volume, loop) end
 function Audio:PlaySoundRelative(sound, position, volume, loop) end
 
 --[[
-Play music with volume and loop. This plays stereo music without any position, just like a normal audio player.
-Returns [AudioMusic](./audioMusic.mdx)
+Plays a music Asset (AudioFile) with volume and loop options; it replaces the current track. crossfade (seconds, default 0): the current track fades out while this one fades in, on equal-power curves, instead of a cut. Deferred start: playback begins at the end of the current frame, so properties set in the same frame apply first. When the file is not on this client yet it is requested (the server sends a requested sound file ahead of everything else) and the returned track starts by itself, on the client as soon as the first part of the file has arrived (about 200 KB; it plays while the rest downloads) and elsewhere when all of it has; until then the current track keeps playing. While its file is still arriving the track reads as playing, has length 0 and cannot seek or loop; all of that works once the file is complete.
 
-[View Documentation](https://docs.atomontage.com/api/Audio#AudioMusic-PlayMusic-Asset-music-number-volume-boolean-loop)
+[View Documentation](https://docs.atomontage.com/api/Audio#AudioMusic-PlayMusic-Asset-music-number-volume-boolean-loop-number-crossfade)
 ]]
 --- @param music Asset
 --- @param volume number?
 --- @param loop boolean?
---- @return AudioMusic
-function Audio:PlayMusic(music, volume, loop) end
+--- @param crossfade number?
+--- @return AudioMusic?
+function Audio:PlayMusic(music, volume, loop, crossfade) end
 
+--[[
+Prepares a music Asset with volume and loop options. This will load the music but not play it. Use Play function on result in the moment when needed. When the file is not on this client yet it is requested, and the returned track becomes the prepared one (replacing the current track) when the file has arrived; Play() called on it before that makes it start then.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#AudioMusic-PrepareMusic-Asset-music-number-volume-boolean-loop)
+]]
 --- @param music Asset
 --- @param volume number?
 --- @param loop boolean?
---- @return AudioMusic
+--- @return AudioMusic?
 function Audio:PrepareMusic(music, volume, loop) end
 
 --[[
@@ -764,6 +1291,39 @@ function Audio:ResumeAudio() end
 function Audio:StopAudio() end
 
 --[[
+Decodes a sound ahead of its first play, in the background, so that play starts at once (a file longer than 20 s is only prepared to stream). Sounds that arrive over asset sync are preloaded already; call it for others, e.g. in Start for the sounds a script plays. A file not on this client yet is requested and preloaded when it arrives. Preloading stops at 75% of soundMemoryBudget.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-Preload-Asset-sound)
+]]
+--- @param sound Asset
+--- @return nil
+function Audio:Preload(sound) end
+
+--[[
+Voice counters for profiling. Now: maxVoices, outputRunning (false while the browser holds audio suspended, before the first click: every sound plays virtually then), voices (real voices in use), virtualVoices (playing or paused sounds without a voice), loopVoices, pausedVoices, quietVoices (below -60 dB at the listener), peakVoices, peakSounds (real + virtual), musics, streams (real voices streaming a long file), streamedSounds, buffers, bufferBytes (decoded sounds in memory), streamedBytes (compressed files kept for streaming), memoryBudget. Since start or ResetStats: requests, replays, startedVirtual (started without a voice), stolen (lost the voice to a louder sound while audible), culled (stopped: too many virtual sounds), droppedNoSource, notDownloaded (played before the file was on this client: waited for it), droppedLate (short one-shots dropped because download and decode took longer than 0.5 s), decodeFailed, evicted (decoded sounds freed for the memory budget), preloaded (files decoded ahead of their first play). Now also: preloadQueue, waitingVoices (sounds waiting for their file or its decode), decoding (sounds being decoded on worker threads).
+
+[View Documentation](https://docs.atomontage.com/api/Audio#table-GetStats)
+]]
+--- @return table
+function Audio:GetStats() end
+
+--[[
+Every playing or paused sound: an array of { name, state, volume, distance, audibility (volume x distance gain, 1 = full), priority, loop, relative, stereo (plays its stereo file in stereo), streamed (a long file, streamed), real (holds a voice), group, occluded (0 clear .. 1 behind a thick wall) }.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#table-GetVoices)
+]]
+--- @return table
+function Audio:GetVoices() end
+
+--[[
+Zeroes the cumulative counters of GetStats and the voice peak.
+
+[View Documentation](https://docs.atomontage.com/api/Audio#nil-ResetStats)
+]]
+--- @return nil
+function Audio:ResetStats() end
+
+--[[
 `Client`
 
 Returned by [`Audio:PlayMusic()`](./audio.mdx#AudioMusic-PlayMusic-Asset-music-number-volume-booleanean-loop)
@@ -779,6 +1339,7 @@ Returned by [`Audio:PlayMusic()`](./audio.mdx#AudioMusic-PlayMusic-Asset-music-n
 --- @field stopped boolean (readonly)
 --- @field playbackPos number
 --- @field playbackLength number (readonly)
+--- @field fading boolean (readonly) True while a FadeTo / FadeIn / FadeOut (or a crossfade) runs.
 AudioMusic = {}
 
 --[[
@@ -806,6 +1367,35 @@ Stop the music
 function AudioMusic:Stop() end
 
 --[[
+Moves the volume to this value over the seconds while the music plays, on an equal-power curve. Setting volume or Stop ends the fade.
+
+[View Documentation](https://docs.atomontage.com/api/AudioMusic#nil-FadeTo-number-volume-number-seconds)
+]]
+--- @param volume number
+--- @param seconds number
+--- @return nil
+function AudioMusic:FadeTo(volume, seconds) end
+
+--[[
+From silence to volume (default: the track's volume, or 1 if that is 0).
+
+[View Documentation](https://docs.atomontage.com/api/AudioMusic#nil-FadeIn-number-seconds-number-volume)
+]]
+--- @param seconds number
+--- @param volume number?
+--- @return nil
+function AudioMusic:FadeIn(seconds, volume) end
+
+--[[
+To silence, then stops the music. To change tracks smoothly use Audio:PlayMusic's crossfade instead.
+
+[View Documentation](https://docs.atomontage.com/api/AudioMusic#nil-FadeOut-number-seconds)
+]]
+--- @param seconds number
+--- @return nil
+function AudioMusic:FadeOut(seconds) end
+
+--[[
 `Client`
 
 Returned by [`Audio:PlaySound()`](./audio.mdx#AudioSource-PlaySound-Asset-sound-Vec3-position-number-volume-booleanean-loop)
@@ -823,11 +1413,23 @@ Returned by [`Audio:PlaySound()`](./audio.mdx#AudioSource-PlaySound-Asset-sound-
 --- @field minDistance number
 --- @field maxDistance number
 --- @field attenuation number
+--- @field priority number Multiplies the sound's loudness when the device picks which sounds get a voice (default 1). Raise it for sounds that must be heard even in a crowd (UI, the player's own shots).
+--- @field group string The mixer group: "sfx" (default), "ui", "ambience", "voice" or "music". Sets the group volume, reverb send and ducking the sound gets (a "voice" sound ducks the others while it plays, see Audio:SetDucking).
+--- @field direction Vec3 The way a directional sound faces (a speaker, a loudspeaker on a wall); zero (default) = the same in every direction. Local to followObject when the sound follows one (it turns with it), else world space (listener space for relativePos).
+--- @field coneInnerAngle number Degrees, the whole cone around direction where the sound is at full volume (default 360).
+--- @field coneOuterAngle number Degrees, the whole cone outside which the sound is at coneOuterVolume (default 360); in between the volume goes down in proportion.
+--- @field coneOuterVolume number Volume outside coneOuterAngle, 0..1 (default 0).
+--- @field reverb number How much of the sound goes to the room's reverb (Audio.reverb), 0..1, x its group's reverb send (default 1).
+--- @field doppler number How much Doppler this sound gets, x Audio.dopplerFactor (default 1, 0 = none).
+--- @field occlusion boolean? Whether the sound is muffled behind walls: true, false, or nil (default) = as its group says (Audio:SetGroupOcclusion). A relativePos sound never is.
+--- @field occluded number (readonly) How occluded the sound is now, 0 (clear) .. 1 (behind a thick wall).
+--- @field virtual boolean (readonly) True while the sound plays without a voice: too quiet, or louder sounds hold all of them. It keeps its playback position and gets a voice when it becomes loud enough.
 --- @field playing boolean (readonly)
 --- @field paused boolean (readonly)
 --- @field stopped boolean (readonly)
 --- @field playbackPos number
 --- @field playbackLength number (readonly)
+--- @field fading boolean (readonly) True while a FadeTo / FadeIn / FadeOut runs.
 AudioSource = {}
 
 --[[
@@ -853,6 +1455,35 @@ Stop the sound
 ]]
 --- @return nil
 function AudioSource:Stop() end
+
+--[[
+Moves the volume to this value over the seconds while the sound plays (a paused one waits), on an equal-power curve. A new fade replaces the running one; setting volume or Stop ends it. 0 seconds = at once.
+
+[View Documentation](https://docs.atomontage.com/api/AudioSource#nil-FadeTo-number-volume-number-seconds)
+]]
+--- @param volume number
+--- @param seconds number
+--- @return nil
+function AudioSource:FadeTo(volume, seconds) end
+
+--[[
+From silence to volume (default: the sound's volume, or 1 if that is 0). Right after PlaySound it starts silent: Audio:PlaySound(snd, pos, 0.8, true):FadeIn(2).
+
+[View Documentation](https://docs.atomontage.com/api/AudioSource#nil-FadeIn-number-seconds-number-volume)
+]]
+--- @param seconds number
+--- @param volume number?
+--- @return nil
+function AudioSource:FadeIn(seconds, volume) end
+
+--[[
+To silence, then stops the sound.
+
+[View Documentation](https://docs.atomontage.com/api/AudioSource#nil-FadeOut-number-seconds)
+]]
+--- @param seconds number
+--- @return nil
+function AudioSource:FadeOut(seconds) end
 
 --[[
 `Client`
@@ -894,6 +1525,125 @@ function Box(pos, rot, size) end
 [View Documentation](https://docs.atomontage.com/api/Button)
 ]]
 --- @class Button : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field text string
 --- @field multiLine boolean
 --- @field buttonType string
@@ -905,6 +1655,14 @@ function Box(pos, rot, size) end
 --- @field closeWindow boolean
 Button = {}
 
+--- @param properties table
+--- @return Button
+function Button:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Button:WidgetByName(name) end
+
 --[[
 ---
 `Client`
@@ -913,9 +1671,136 @@ Button = {}
 [View Documentation](https://docs.atomontage.com/api/ButtonPanel)
 ]]
 --- @class ButtonPanel : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field buttonType string
 --- @field value boolean
 ButtonPanel = {}
+
+--- @param properties table
+--- @return ButtonPanel
+function ButtonPanel:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function ButtonPanel:WidgetByName(name) end
 
 --[[
 `Client`
@@ -1033,6 +1918,22 @@ For hot loops (100+ casts/frame), prefer native Collision:Raycast() directly (~2
 function Cast:Ray(startPos, ray) end
 
 --[[
+Cast many rays in one call: the filter is worked out once and Lua is left once, which is what makes
+it cheaper than a loop of Cast:Ray (measure before relying on it for a handful of rays).
+`rays` is one Vec3 for all starts, or an array as long as `starts`.
+Run() returns an array as long as `starts`: the nearest Hit of each ray, or false where it hit nothing
+(a ray of zero length hits nothing). Ignore/Force/tags and, on the server, WithColor/WithNormal/
+WithMaterial work as on Cast:Ray and apply to every ray. Keep the returned object and replace its
+`starts`/`rays` to cast again without building the filter anew.
+
+[View Documentation](https://docs.atomontage.com/api/Cast#RaycastMany-Rays-Vec3-starts-Vec3Vec3-rays)
+]]
+--- @param starts Vec3[]
+--- @param rays Vec3[]|Vec3
+--- @return RaycastMany
+function Cast:Rays(starts, rays) end
+
+--[[
 ---
 `Client`
 `Server`
@@ -1040,11 +1941,138 @@ function Cast:Ray(startPos, ray) end
 [View Documentation](https://docs.atomontage.com/api/Checkbox)
 ]]
 --- @class Checkbox : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field text string
 --- @field value boolean
 --- @field checkboxType string
 --- @field switchHeight number
 Checkbox = {}
+
+--- @param properties table
+--- @return Checkbox
+function Checkbox:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Checkbox:WidgetByName(name) end
 
 --[[
 `Client`
@@ -1077,6 +2105,22 @@ function Client:GetMontageURL() end
 --- @param url string
 --- @return boolean
 function Client:NeedsRestartToOpen(url) end
+
+--[[
+After a refused world switch (onWorldSwitchNeedsRestart): stay in the loaded world - forgets the requested world and reconnects if the connection dropped meanwhile. No effect once an Android relaunch is under way.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-CancelWorldSwitch)
+]]
+--- @return nil
+function Client:CancelWorldSwitch() end
+
+--[[
+The world a refused world switch is waiting for, or an empty string.
+
+[View Documentation](https://docs.atomontage.com/api/Client#string-GetPendingWorldSwitch)
+]]
+--- @return string
+function Client:GetPendingWorldSwitch() end
 
 --- @param url string
 --- @return nil
@@ -1143,6 +2187,14 @@ function Client:GetSceneMsgsInQueue() end
 
 --- @return boolean
 function Client:IsInitialAssetSyncDone() end
+
+--[[
+Where the server's latest scene load is, nil until it has reported one. The server reports while the load holds it up, so this keeps changing when nothing else from the server arrives. { loadId (a new number is a new load), step (0 Clearing scene, 1 Reading scene, 2 Fetching assets, 3 Loading terrain, 4 Loading models, 5 Finishing setup, 6 Done), stepName, item (what the step is on: the terrain's or a model's name, the assets being fetched; '' when nothing), itemKind (what kind of thing the item is: 'terrain', 'model', 'sound', 'image' or 'asset'; '' when nothing), itemBytes, itemBytesDone (how much of the item is done where that is known: the bytes downloaded while Fetching assets; 0 elsewhere), itemsDone, itemCount (the step's items done and in all; 0 when it has none or no total is known. Fetching assets has the download's count, Loading models counts the models read so far, with itemCount 0, as some of the scene's models are copies that read nothing), bytesDone, bytesTotal (the whole load's measured work: the downloads and every voxel file read, the terrain's included, so bytesDone / bytesTotal is its progress), done (step 6), age (seconds since this report arrived) }. Steps without bytes take next to no time. Nothing measures how far into one file the read is: the terrain, usually most of the load, adds its bytes only once it is read.
+
+[View Documentation](https://docs.atomontage.com/api/Client#table-progress-GetSceneLoadProgress)
+]]
+--- @return table? progress
+function Client:GetSceneLoadProgress() end
 
 --- @return table
 function Client:GetMainDispatcherStats() end
@@ -1243,12 +2295,60 @@ function Client:GetAuthPrompt() end
 --- @return string
 function Client:GetAuthError() end
 
+--[[
+Carries a sign-in or sign-out into the world this client is connected to, without reconnecting: asks the platform for a ticket for whoever is signed in now and has the server verify it, which moves this client's permission to what joining signed in would give (its scripts restart, as with the Edit toggle). Runs by itself when the account changes while connected; call it to retry. Non-blocking: poll GetIdentityState().
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-UpdateIdentity)
+]]
+--- @return nil
+function Client:UpdateIdentity() end
+
+--[[
+Progress of the last UpdateIdentity on this connection: '' (nothing changed), 'fetching', 'verifying', 'applied' (the server holds the account signed in now), 'pending' (it does not yet; a retry is due), 'failed' (see GetIdentityError; retried with a backoff) or 'unsupported' (the server never answered: it predates this, so a rejoin applies the account).
+
+[View Documentation](https://docs.atomontage.com/api/Client#string-GetIdentityState)
+]]
+--- @return string
+function Client:GetIdentityState() end
+
+--[[
+This account's role on the connected world as the server verified it with the last applied UpdateIdentity ('owner', 'admin', 'editor', 'player', 'visitor'), or ''.
+
+[View Documentation](https://docs.atomontage.com/api/Client#string-GetIdentityRole)
+]]
+--- @return string
+function Client:GetIdentityRole() end
+
+--[[
+The display name the server verified with the last applied UpdateIdentity, or ''.
+
+[View Documentation](https://docs.atomontage.com/api/Client#string-GetIdentityName)
+]]
+--- @return string
+function Client:GetIdentityName() end
+
+--[[
+Why the last UpdateIdentity did not go through, or an empty string.
+
+[View Documentation](https://docs.atomontage.com/api/Client#string-GetIdentityError)
+]]
+--- @return string
+function Client:GetIdentityError() end
+
 --- @return string
 function Client:StartAISession() end
 
 --- @param path string
 --- @return boolean opened
 function Client:OpenFolder(path) end
+
+--[[
+Whether the OS power saving mode is on, which caps CPU and GPU performance: Windows Energy Saver / Battery Saver (also on AC; the milder 'Best power efficiency' power mode does not count), macOS Low Power Mode. nil where the platform cannot tell (Linux, mobile, web). Cheap to poll.
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-on-IsPowerSaverOn)
+]]
+--- @return boolean? on
+function Client:IsPowerSaverOn() end
 
 --- @param sky Asset|AssetLink
 --- @return nil
@@ -1316,6 +2416,32 @@ Returns the scene's sun, in degrees.
 --- @return number azimuth, number altitude
 function Client:GetSunDirection() end
 
+--[[
+Multiplies the scene's own light by color times intensity (default 1): voxels (sky, sun, unlit color), Mesh components with the 'vertex-color-lit' material, and Sphere and Cube particles (Particles.lit); point lights are not affected and light all of these. Other materials, Billboard / Stretched particles, UI and billboards stay unlit. White 1 is the scene as lit without it; night is roughly a dark blue at 0.05-0.1, a cave near 0 (lit by its point lights only). Values above 1 brighten. Client-local, reset to white 1 when a scene loads. Sky.lua's day and night drive it from the sun while they run.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetAmbient-Color-color-number-intensity)
+]]
+--- @param color Color
+--- @param intensity number?
+--- @return nil
+function Client:SetAmbient(color, intensity) end
+
+--[[
+Returns the ambient tint and intensity set by SetAmbient.
+
+[View Documentation](https://docs.atomontage.com/api/Client#Color-color-number-intensity-GetAmbient)
+]]
+--- @return Color color, number intensity
+function Client:GetAmbient() end
+
+--[[
+Back to white 1: the scene as lit without SetAmbient.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-ResetAmbient)
+]]
+--- @return nil
+function Client:ResetAmbient() end
+
 --- @return table
 function Client:GetSkyInfo() end
 
@@ -1337,6 +2463,11 @@ function Client:SetIntersectionBox(centerWC, rot, sizeWC) end
 --- @return nil
 function Client:SetIntersectionSphere(posWC, radius) end
 
+--[[
+Writes text to the screen at pos; font = a FontFile Asset to draw with (see AddFont), nil = the screen-label font. Table form: WriteToScreen(text, pos, parms) where parms = { anchor=, color=, size=, time=, outlineColor=, outlineWidth=, font= (a FontFile Asset, see AddFont), ...any Label property }; extra keys (bevel, melt, glitch, bend/twist/wave, reveal*, pattern*, gradient, layers, ...) are forwarded to the label widget, so all text FX work. outlineWidth in px (default 3).
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth-Asset-font)
+]]
 --- @param text string
 --- @param pos Vec2
 --- @param anchor Vec2
@@ -1345,8 +2476,38 @@ function Client:SetIntersectionSphere(posWC, radius) end
 --- @param outlineColor Color?
 --- @param time number?
 --- @param outlineWidth number?
+--- @param font Asset?
 --- @return nil
-function Client:WriteToScreen(text, pos, anchor, color, size, outlineColor, time, outlineWidth) end
+function Client:WriteToScreen(text, pos, anchor, color, size, outlineColor, time, outlineWidth, font) end
+
+--[[
+Makes the font in a FontFile asset (a .ttf/.otf upload; Asset or AssetLink) available to text on this client: it is baked into its own atlas and texture, ASCII at once, other characters the first time they are drawn; characters the font lacks come from the default font. Select it with a widget's `font` property, or `font =` in the table form of WriteToScreen. Using a font there adds it too, so AddFont mostly preloads. A font the client has not downloaded yet is fetched first - text shows the default font until it is ready (IsFontReady). False when the asset is not a FontFile.
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-AddFont-Asset-font)
+]]
+--- @param font Asset
+--- @return boolean
+function Client:AddFont(font) end
+
+--[[
+True once the font of this FontFile asset is baked and text draws with it (see AddFont).
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-IsFontReady-Asset-font)
+]]
+--- @param font Asset
+--- @return boolean
+function Client:IsFontReady(font) end
+
+--[[
+Advance width in pixels of text drawn at em size emPx (TextFontSizePx(size) for Text()/WriteToScreen) in a FontFile asset's font, or the screen-label font when font is nil. With newlines the widest line counts. Measures with the default font while the font is not ready (IsFontReady).
+
+[View Documentation](https://docs.atomontage.com/api/Client#number-MeasureText-string-text-number-emPx-Asset-font)
+]]
+--- @param text string
+--- @param emPx number
+--- @param font Asset?
+--- @return number
+function Client:MeasureText(text, emPx, font) end
 
 --- @return nil
 function Client:CloseApp() end
@@ -1368,6 +2529,16 @@ function Client:GetViewportPos() end
 
 --- @return boolean
 function Client:IsAppVisible() end
+
+--[[
+The editor's own view: keeps exactly these objects (not their children: list those too), and the terrain when terrain is true, out of this client's drawing, shadows included. Drawing only - raycasts, collision, picking and the objects' own enabled / active state are not touched, and no other client is affected. Each call replaces the whole list; an empty list shows everything again. For the editor (Object Select's hide, lock and isolate), which owns this list and sends it again now and then: a game hides things with active or VoxelData.enabled instead.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetEditorHidden-Object-objects-boolean-terrain)
+]]
+--- @param objects Object[]
+--- @param terrain boolean?
+--- @return nil
+function Client:SetEditorHidden(objects, terrain) end
 
 --- @param target Object
 --- @param opts table?
@@ -1494,6 +2665,76 @@ function Client:GetShaderErrors() end
 --- @return nil
 function Client:SetVPuzzleShaderDefines(defines) end
 
+--[[
+Sets a uniform by name for every shader this client draws that declares it, after the material's own value (Material:Set, the .aeMaterial). Converted on each draw to the declared type like Material:Set. This client only, not saved; nil clears it. Post passes (ssao2.fs, dof.fs...) are fed by fixed structures and do not read globals: use AE:SetLogValue('Dev/Post/UserN') / h_user there. See Skills/shaders.md.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetShaderGlobal-string-name-numberbooleanVec2Vec3Vec4ColorQuatMat4tableAsset-value)
+]]
+--- @param name string
+--- @param value number|boolean|Vec2|Vec3|Vec4|Color|Quat|Mat4|table|Asset?
+--- @return nil
+function Client:SetShaderGlobal(name, value) end
+
+--[[
+The value Client:SetShaderGlobal set for the name, nil when none.
+
+[View Documentation](https://docs.atomontage.com/api/Client#any-GetShaderGlobal-string-name)
+]]
+--- @param name string
+--- @return any
+function Client:GetShaderGlobal(name) end
+
+--[[
+Removes one shader global.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-ClearShaderGlobal-string-name)
+]]
+--- @param name string
+--- @return nil
+function Client:ClearShaderGlobal(name) end
+
+--[[
+Removes every shader global.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-ClearShaderGlobals)
+]]
+--- @return nil
+function Client:ClearShaderGlobals() end
+
+--[[
+Every shader global, as a table name -> value.
+
+[View Documentation](https://docs.atomontage.com/api/Client#table-GetShaderGlobals)
+]]
+--- @return table
+function Client:GetShaderGlobals() end
+
+--[[
+Material assets this client drew in its last frames (default 60), by name, as an array of { name, asset, material }. Materials made in code, not loaded from an asset, are not listed.
+
+[View Documentation](https://docs.atomontage.com/api/Client#table-GetDrawnMaterials-integer-frames)
+]]
+--- @param frames integer?
+--- @return table
+function Client:GetDrawnMaterials(frames) end
+
+--[[
+How this client extrapolates physics objects between streamed server states, in seconds: { linApproxRangeS (extrapolated linearly), totalApproxRangeS (linear part plus the smooth convergence to standstill), interTrajectoryIPPeriodRangeS (Vec2, min and max blend time from the previous predicted trajectory to the newest) }.
+
+[View Documentation](https://docs.atomontage.com/api/Client#table-GetEntityPrediction)
+]]
+--- @return table
+function Client:GetEntityPrediction() end
+
+--[[
+Sets the GetEntityPrediction values present in params; the others keep their value. This client only, not saved.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetEntityPrediction-table-params)
+]]
+--- @param params table
+--- @return nil
+function Client:SetEntityPrediction(params) end
+
 --- @return nil
 function Client:RequestReloadShaders() end
 
@@ -1508,6 +2749,66 @@ may not work on all platforms
 ]]
 --- @return string
 function Client:GetClipboardText() end
+
+--[[
+Desktop: true when the system clipboard holds an image - image data (PNG or bitmap) or an image file copied in the file manager - and its text does not start with ownPrefix, the marker an in-app copy writes, so the more recent copy wins. Always false in a browser, which hands a pasted image over only in its paste event (routed like a drop, see ConsumeBrowserImagePaste).
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-HasClipboardImage-string-ownPrefix)
+]]
+--- @param ownPrefix string?
+--- @return boolean
+function Client:HasClipboardImage(ownPrefix) end
+
+--[[
+Desktop: writes the clipboard image into .dropped-assets and syncs it to the server: image data as 'Pasted image.png' (a bitmap is converted to PNG), a copied image file under its own name. Returns the asset, or nil when there is no image. route (default true) then sends it where a file dropped at the mouse would go: the UI widget under the mouse, else the viewport (events.assetsDropped). false: only returns it, for a caller that knows where it belongs.
+
+[View Documentation](https://docs.atomontage.com/api/Client#Asset-PasteClipboardImage-boolean-route)
+]]
+--- @param route boolean?
+--- @return Asset?
+function Client:PasteClipboardImage(route) end
+
+--[[
+Desktop: true when files copied in the file manager (Explorer's Ctrl+C) are on the clipboard and its text does not start with ownPrefix. Always false in a browser (its paste event delivers copied files itself, see ConsumeBrowserImagePaste).
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-HasClipboardFiles-string-ownPrefix)
+]]
+--- @param ownPrefix string?
+--- @return boolean
+function Client:HasClipboardFiles(ownPrefix) end
+
+--[[
+Desktop: pastes the copied files exactly as if they were dropped at the mouse (same assets in .dropped-assets, same routing: the UI widget under the mouse, else the viewport). Returns how many files there were, 0 when none.
+
+[View Documentation](https://docs.atomontage.com/api/Client#integer-PasteClipboardFiles)
+]]
+--- @return integer
+function Client:PasteClipboardFiles() end
+
+--[[
+The server deleted these montage assets (by id): drops this client's mirror copies - file, .zma and registry entry - which asset sync never removes on its own. The Assets panel's Delete calls it on every client. Returns how many it dropped.
+
+[View Documentation](https://docs.atomontage.com/api/Client#integer-ForgetMontageAssets-string-ids)
+]]
+--- @param ids string[]
+--- @return integer
+function Client:ForgetMontageAssets(ids) end
+
+--[[
+True where PasteClipboardImage can read the clipboard on request (desktop), false in a browser.
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-CanReadClipboardImage)
+]]
+--- @return boolean
+function Client:CanReadClipboardImage() end
+
+--[[
+Browser: true once after the page's paste event delivered an image or copied files (routed like a drop at the mouse), so the same Ctrl+V does not also paste copied objects. Always false on desktop.
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-ConsumeBrowserImagePaste)
+]]
+--- @return boolean
+function Client:ConsumeBrowserImagePaste() end
 
 --- @param url string
 --- @return nil
@@ -1527,6 +2828,17 @@ Client:HttpGet as the signed-in maker: the client's own sign-in token is sent as
 --- @param onResponse fun(success:boolean, response:string, statusCode:integer)
 --- @return nil
 function Client:HttpGetAuthed(url, onResponse) end
+
+--[[
+Client:HttpGetAuthed as a POST: json is sent as the application/json body, with the signed-in maker's token as the bearer (script never sees it). Same platform-hosts-only rule. Signed out: onResponse gets (false, 'signed out', 401) without a request. Throws in the web client.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-HttpPostAuthed-string-url-string-json-fun-successboolean-responsestring-statusCodeinteger-onResponse)
+]]
+--- @param url string
+--- @param json string
+--- @param onResponse fun(success:boolean, response:string, statusCode:integer)
+--- @return nil
+function Client:HttpPostAuthed(url, json, onResponse) end
 
 --- @param url string
 --- @param fileName string
@@ -1647,6 +2959,23 @@ function Client:DrawBillboards(billboards) end
 function Client:DrawBillboardTexture(texture, pos, size, color, angleDeg) end
 
 --[[
+The pixel look for particles: Billboard and Stretched particles (those with pixelated on) are drawn on one grid of square screen pixels, about this many down the screen (each a whole number of screen pixels, so the count varies a little with the screen), every pixel with the look of its center and hard edges, a particle at least one pixel. 0 = off, the default. Client-wide and kept until changed: a Lua reset does not clear it.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetParticlePixelRows-number-rows)
+]]
+--- @param rows number
+--- @return nil
+function Client:SetParticlePixelRows(rows) end
+
+--[[
+The pixel look's pixels down the screen (SetParticlePixelRows); 0 = off.
+
+[View Documentation](https://docs.atomontage.com/api/Client#number-GetParticlePixelRows)
+]]
+--- @return number
+function Client:GetParticlePixelRows() end
+
+--[[
 `Client`
 `Server`
 
@@ -1660,6 +2989,7 @@ Instead use `Cast:Ray()` and `Collide()`
 --- @class Collision
 --- @field filter Filter
 --- @field maxHitCount integer Doesn't influence result, just limits returned hits table size
+--- @field maxOverlaps integer GetOverlap stops after this many overlaps (0 = all, the default). Order: the static world first, then dynamic objects in no particular order - use it to ask whether anything overlaps, or for any one contact, never for which one
 --- @field shape Shape
 --- @field precise boolean
 --- @field rayPos Vec3
@@ -1706,6 +3036,19 @@ function Collision:Raycast(pos, dir, readColor, readNormal, readMaterial) end
 function Collision:RaycastTo(startPos, endPos, readColor, readNormal, readMaterial) end
 
 --[[
+Casts many rays in one call. rays is one Vec3 for all starts, or an array as long as starts. Returns an array as long as starts: the nearest Hit of each ray, or false.
+
+[View Documentation](https://docs.atomontage.com/api/Collision#table-RaycastMany-Vec3-starts-Vec3Vec3-rays-boolean-readColor-boolean-readNormal-boolean-readMaterial)
+]]
+--- @param starts Vec3[]
+--- @param rays Vec3[]|Vec3
+--- @param readColor boolean?
+--- @param readNormal boolean?
+--- @param readMaterial boolean?
+--- @return table
+function Collision:RaycastMany(starts, rays, readColor, readNormal, readMaterial) end
+
+--[[
 Checks collision between shape and geometry passed by filter.
 Returns [Overlap](Overlap).
 
@@ -1714,6 +3057,50 @@ Returns [Overlap](Overlap).
 --- @param shape Shape?
 --- @return Overlap[]
 function Collision:GetOverlap(shape) end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/CollisionShape)
+]]
+--- @class CollisionShape
+--- @field active boolean Get/Set whether the component is active
+--- @field activeInHierarchy boolean (readonly) Get whether the component is active in hierarchy
+--- @field object Object (readonly) Get the object this component is attached to
+--- @field obj Object (readonly) Get the object this component is attached to
+--- @field isDestroyed boolean (readonly) Get whether the component is destroyed
+--- @field type string (readonly) Get the type name of the component
+--- @field onePerObject boolean (readonly) Whether this component type is limited to a single instance per object
+--- @field count integer (readonly) Number of shapes.
+CollisionShape = {}
+
+--[[
+True if both reference the same instance.
+
+[View Documentation](https://docs.atomontage.com/api/CollisionShape#boolean-eq-CollisionShape-a-CollisionShape-b)
+]]
+--- @param a CollisionShape
+--- @param b CollisionShape
+--- @return boolean
+function CollisionShape:__eq(a, b) end
+
+--[[
+The collision shape of the object, given instead of made from its voxels: a table of Box, Sphere, Capsule, Cylinder (a true cylinder: a wheel) and Polyhedron shapes, and of tables of Vec3 points (the convex hull of the points, at most 32 corners). Several together make a shape that is not convex. Call it BEFORE adding the RigidBody: the body is then built from these shapes, the voxels are not scanned, and mass and inertia come from the shapes; changing the shapes of a body that already exists has no effect (remove the RigidBody and add it again). Replaces the shapes. A table of Box, Sphere, Capsule (a Cylinder becomes a capsule on the same axis), positions and sizes in the object's own frame, in meters.
+
+[View Documentation](https://docs.atomontage.com/api/CollisionShape#nil-Set-table-shapes)
+]]
+--- @param shapes table
+--- @return nil
+function CollisionShape:Set(shapes) end
+
+--[[
+Removes all shapes: a RigidBody added after that is made from the voxels again.
+
+[View Documentation](https://docs.atomontage.com/api/CollisionShape#nil-Clear)
+]]
+--- @return nil
+function CollisionShape:Clear() end
 
 --[[
 `Client`
@@ -1821,8 +3208,135 @@ function Color:Copy() end
 [View Documentation](https://docs.atomontage.com/api/Colorbox)
 ]]
 --- @class Colorbox : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field value Color
 Colorbox = {}
+
+--- @param properties table
+--- @return Colorbox
+function Colorbox:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Colorbox:WidgetByName(name) end
 
 --[[
 `Client`
@@ -2077,6 +3591,25 @@ function Cylinder(pos1, pos2, radius1, radius2) end
 `Client`
 `Server`
 
+[View Documentation](https://docs.atomontage.com/api/DecalOptions)
+]]
+--- @class DecalOptions
+--- @field center Vec3
+--- @field normal Vec3
+--- @field up Vec3?
+--- @field width number?
+--- @field height number?
+--- @field clamp boolean?
+--- @field mirror boolean?
+--- @field fade boolean?
+--- @field normalMap string|Asset|AssetLink|false|nil
+--- @field normalScale number?
+DecalOptions = {}
+
+--[[
+`Client`
+`Server`
+
 [View Documentation](https://docs.atomontage.com/api/Filter)
 ]]
 --- @class Filter
@@ -2293,19 +3826,29 @@ the engine divides it out and the layout multiplies it back, so it cancels exact
 function TextFontSizePx(size) end
 
 --[[
-doesnt really work idk why, need this in engine
+Advance width of a string, in the units Text()'s pixelOffset takes. Glyph advances are baked at
+em 40 and drawn scaled by fs/40 without per-glyph rounding, so the width is simply the sum of the
+em ratios times the em size. Accurate to ~2% (CHAR_WIDTH_MUL is a baseline table, not measured).
+ONLY VALID FOR THE GAME FONT - Sui Generis Rg, which is what Text()/WriteToScreen always use
+(the engine hardcodes SetFontName("game") for screen labels). CHAR_WIDTH_MUL is that font's
+advanceWidth/unitsPerEm table and nothing else's, so this says nothing about a NewUI widget's
+label, which can be set to any other family - measure those with the widget's own sizePx.
+ASCII only: any byte outside the table falls back to the width of "?".
+With `font` (a FontFile asset, see Client:AddFont) it measures that font's real glyphs instead -
+the font Text() draws when given the same asset. Client only.
 
-[View Documentation](https://docs.atomontage.com/api/Global#number-widthPx-TextWidth-string-text-number-size)
+[View Documentation](https://docs.atomontage.com/api/Global#number-widthPx-TextWidth-string-text-number-size-Asset-font)
 ]]
 --- @param text string
 --- @param size number?
+--- @param font Asset?
 --- @return number widthPx
-function TextWidth(text, size) end
+function TextWidth(text, size, font) end
 
 --[[
 draw text for one frame on client
 
-[View Documentation](https://docs.atomontage.com/api/Global#nil-Text-string-text-Vec2Vec3-posPerc-Vec2-pivot-Vec2-pixelOffset-Vec4-color-number-size-Vec4-colorOutline)
+[View Documentation](https://docs.atomontage.com/api/Global#nil-Text-string-text-Vec2Vec3-posPerc-Vec2-pivot-Vec2-pixelOffset-Vec4-color-number-size-Vec4-colorOutline-Asset-font)
 ]]
 --- @param text string
 --- @param posPerc Vec2|Vec3
@@ -2314,8 +3857,9 @@ draw text for one frame on client
 --- @param color Vec4?
 --- @param size number?
 --- @param colorOutline Vec4?
+--- @param font Asset?
 --- @return nil
-function Text(text, posPerc, pivot, pixelOffset, color, size, colorOutline) end
+function Text(text, posPerc, pivot, pixelOffset, color, size, colorOutline, font) end
 
 --[[
 ---
@@ -2325,10 +3869,137 @@ function Text(text, posPerc, pivot, pixelOffset, color, size, colorOutline) end
 [View Documentation](https://docs.atomontage.com/api/Graph)
 ]]
 --- @class Graph : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field maxValue number
 --- @field maxBars integer
 --- @field barFill number
 Graph = {}
+
+--- @param properties table
+--- @return Graph
+function Graph:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Graph:WidgetByName(name) end
 
 --- @param value number
 --- @param color Color
@@ -2354,9 +4025,145 @@ function Graph:ClearThresholds() end
 [View Documentation](https://docs.atomontage.com/api/Header)
 ]]
 --- @class Header : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field text string
 --- @field collapsed boolean
+--- @field showSwitch boolean Shows an on/off switch between the collapse arrow and the label. Clicking it toggles switchValue and calls onSwitchChangeEx; it does not collapse the header. Default false.
+--- @field switchValue boolean State of the switch. Setting it from a script does not call onSwitchChangeEx. Default false.
+--- @field onSwitchChangeEx fun(header:Header, value:boolean) Lua function called when the user toggles the switch.
+--- @field border boolean Draws a thin outline in the header bar's colour around the whole header, so the expanded content reads as part of it. Default false.
+--- @field headerHeight number Height of the header bar in units; the arrow, switch, label and button stay centred in it. Default 30.
+--- @field headerColor Color Colour of the header bar (and of the border outline). Unset = the theme's button colour.
+--- @field headerHoverColor Color Colour of the header bar while hovered or pressed. Unset = headerColor when that is set, else the theme's button hover colour.
+--- @field buttonIcon string Icon name of an optional button at the right end of the header bar ('' = no button, the default). Clicking it calls onButtonPressEx and does not collapse the header.
+--- @field onButtonPressEx fun(header:Header) Lua function called when the buttonIcon button is clicked.
 Header = {}
+
+--- @param properties table
+--- @return Header
+function Header:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Header:WidgetByName(name) end
 
 --[[
 `Client`
@@ -2441,6 +4248,15 @@ function Input:CtrlKey() end
 --- @return boolean
 function Input:AltKey() end
 
+--[[
+What that key shows on the player's keyboard layout: key names are positions ("W" is the key left of E), so on AZERTY KeyLabel("W") is "Z". For prompts and rebind screens; bind and read keys by name. A name that is no key ("Mouse Left") comes back unchanged.
+
+[View Documentation](https://docs.atomontage.com/api/Input#string-KeyLabel-keyCode-key)
+]]
+--- @param key keyCode
+--- @return string
+function Input:KeyLabel(key) end
+
 --- @param mouseButton mouseButton
 --- @return boolean
 function Input:MouseButtonDown(mouseButton) end
@@ -2520,6 +4336,14 @@ function Input:GetAllowGameInput() end
 
 --- @return boolean
 function Input:GetRelativeMouseMode() end
+
+--[[
+True while the web page captures a frame to draw on (Virtual Matter 'Draw it'): a 'Click to play' prompt should stay closed so the frame shows the world. Set by the page, not by scripts.
+
+[View Documentation](https://docs.atomontage.com/api/Input#boolean-GetHidePlayPrompt)
+]]
+--- @return boolean
+function Input:GetHidePlayPrompt() end
 
 --- @param relative boolean
 --- @return nil
@@ -2638,14 +4462,197 @@ function Input:GetActiveGamepad() end
 [View Documentation](https://docs.atomontage.com/api/Inputbox)
 ]]
 --- @class Inputbox : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field value string|integer|number
 --- @field range Range
 --- @field inputType string
 --- @field multiLine boolean
 --- @field decimals integer
 --- @field prefixLabel string
+--- @field caret integer Text caret position as a byte offset: the number of bytes in front of it (text:sub(1, caret) is what precedes it). Setting it moves the caret and ends any selection. A field loses its caret position when it loses focus.
+--- @field focusTint boolean True (default): the background lightens while the field is hovered or focused. False keeps it at its resting colour, for a large field that is the body of a window (a code editor).
 --- @field wrap number
 Inputbox = {}
+
+--- @param properties table
+--- @return Inputbox
+function Inputbox:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Inputbox:WidgetByName(name) end
+
+--[[
+Inserts text at the caret as if typed, first removing deleteBefore bytes in front of the caret (code completion replacing the typed prefix). Works while the field is focused, unlike setting value, and fires onValueChange.
+
+[View Documentation](https://docs.atomontage.com/api/Inputbox#nil-InsertText-string-text-integer-deleteBefore)
+]]
+--- @param text string
+--- @param deleteBefore integer?
+--- @return nil
+function Inputbox:InsertText(text, deleteBefore) end
+
+--[[
+The selected range as byte offsets (text:sub(from + 1, to) is the selection); from <= to, and both are the caret when nothing is selected.
+
+[View Documentation](https://docs.atomontage.com/api/Inputbox#integer-from-integer-to-GetSelection)
+]]
+--- @return integer from, integer to
+function Inputbox:GetSelection() end
+
+--[[
+Selects the bytes from..to and leaves the caret at to; from == to only places the caret.
+
+[View Documentation](https://docs.atomontage.com/api/Inputbox#nil-SetSelection-integer-from-integer-to)
+]]
+--- @param from integer
+--- @param to integer
+--- @return nil
+function Inputbox:SetSelection(from, to) end
+
+--[[
+Text fields (inputType 'Text', one line or many) keep an undo history of user edits (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z, Ctrl+Y). Takes back the last step; false when there is none. Setting value starts a new history.
+
+[View Documentation](https://docs.atomontage.com/api/Inputbox#boolean-Undo)
+]]
+--- @return boolean
+function Inputbox:Undo() end
+
+--[[
+Brings back the step the last Undo took; false when there is none.
+
+[View Documentation](https://docs.atomontage.com/api/Inputbox#boolean-Redo)
+]]
+--- @return boolean
+function Inputbox:Redo() end
+
+--[[
+Colours parts of the text (syntax highlighting). spans is a flat array of from, to, paletteIndex triples: 1-based inclusive byte positions, like string.find returns, and an index into palette. Text outside every span keeps textColor. The spans do not follow edits; set them again from onValueChange. An empty spans table clears them.
+
+[View Documentation](https://docs.atomontage.com/api/Inputbox#nil-SetTextColors-Color-palette-integer-spans)
+]]
+--- @param palette Color[]
+--- @param spans integer[]
+--- @return nil
+function Inputbox:SetTextColors(palette, spans) end
 
 --[[
 `Client`
@@ -2773,6 +4780,24 @@ Removes the key with the given 1-based index. Returns false when the index is in
 function Interp:RemoveKey(index) end
 
 --[[
+Sets the value of the key with the given 1-based index, the first and last key included (a curve that starts or ends somewhere else, such as a fade-in from 0); their times stay 0 and 1. The value is clamped to 0..1. Returns false for an invalid index.
+
+[View Documentation](https://docs.atomontage.com/api/Interp#boolean-SetValue-integer-index-number-value)
+]]
+--- @param index integer
+--- @param value number
+--- @return boolean
+function Interp:SetValue(index, value) end
+
+--[[
+Gives every key a smooth tangent from its neighbours. Keys are flat otherwise (AddKey adds them so), which eases the curve in and out at each key. It never overshoots: between two keys the curve only rises or only falls (flat at a peak or a dip), so it stays within its keys' values. Call it after placing the keys; keys added later are flat again.
+
+[View Documentation](https://docs.atomontage.com/api/Interp#nil-Smooth)
+]]
+--- @return nil
+function Interp:Smooth() end
+
+--[[
 Returns the interpolated value of the curve at the given time 0..1.
 
 [View Documentation](https://docs.atomontage.com/api/Interp#number-GetValue-number-time)
@@ -2795,9 +4820,382 @@ function Interp:Copy() end
 
 [View Documentation](https://docs.atomontage.com/api/InterpEdit)
 ]]
---- @class InterpEdit : Widget
+--- @class InterpEdit
+--- @field type string (readonly) Widget type name (e.g. 'Button', 'Panel').
+--- @field id integer (readonly) Unique widget ID.
+--- @field isDestroyed boolean (readonly) True if the widget has been destroyed. Safe to read on a dead widget (every other property throws).
+--- @field parent Widget (readonly) Parent widget, or nil if at root.
+--- @field window Window (readonly) Owning Window widget.
+--- @field children table (readonly) Array of child widgets.
+--- @field childCount integer (readonly) Number of direct children.
+--- @field hasChildren boolean (readonly) True if the widget has any children.
+--- @field next Widget (readonly) Next sibling widget.
+--- @field prev Widget (readonly) Previous sibling widget.
+--- @field isWindow boolean (readonly) True if this widget is a Window.
+--- @field isContainer boolean (readonly) True if this widget is a container (Panel/Window).
+--- @field isSelected boolean (readonly) True if this widget is currently selected in the editor.
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string Widget name, used for lookup via WidgetByName.
+--- @field tooltip string Tooltip text shown after hovering for one second. Empty string disables the tooltip.
+--- @field tooltipTitle string Optional tooltip title line, shown bold and slightly larger above the tooltip text (which renders gray when a title is set).
+--- @field visible boolean Whether the widget is visible.
+--- @field enabled boolean Whether the widget is interactive.
+--- @field size Vec2 Widget size in current sizing units.
+--- @field sizing string Write-only shorthand for sizingX/Y: '%', 'px', 'bc', 'r', or two values like 'px, %'.
+--- @field sizingX string Horizontal sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
+--- @field sizingY string Vertical sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
+--- @field pos Vec2 Widget position.
+--- @field posType string Position mode: 'fixed', '%', or 'inline'.
+--- @field sizePx Vec2 (readonly) Computed rendered size in screen pixels (post-layout, pixel-snapped). size/sizing are the inputs; this is what layout produced. Reflects the last layout pass - reads 0 before a new widget's first layout.
+--- @field posPx Vec2 (readonly) Computed ABSOLUTE screen position of the top-left corner in pixels (same space as Client:GetWindowSize and mouse coords). Reflects the last layout pass.
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string Overflow mode: 'Hidden' (default, children past the row edge are clipped) or 'Wrap' (children flow-wrap to the next line, CSS flex-wrap).
+--- @field endLine boolean If true, forces a line break after this widget in flow layout.
+--- @field siblingIndex integer Zero-based index among siblings; assign to reorder.
+--- @field padding Vec2 Inner padding between border and children.
+--- @field paddingMode string Padding inheritance: 'Default', 'Inherit', 'Override'.
+--- @field rounding number Corner rounding radius.
+--- @field roundingMode string Rounding inheritance: 'Default', 'Inherit', 'Override'.
+--- @field cornerShape string Corner CURVE, independent of its size - CSS `corner-shape`. `rounding` sets how big a corner is, this sets which curve fills it, and like CSS it does nothing when rounding is 0. Values: 'round' (default, a circular arc), 'squircle' (iOS-style, curvature-continuous - no visible seam where the straight edge meets the arc), 'bevel' (straight cut), 'scoop'/'notch' (concave), 'square', or superellipse(k) / a bare number (k=1 round, 2 squircle, 0 bevel, <0 concave; the exponent is 2^k). Accepts 1-4 values like border-radius: one for all, or 'TL TR BR BL' clockwise. Reads back canonicalised. Squircles pay off at LARGE radii - on a 4px button corner the difference is invisible, and rounding=1000 only gives a true circle at 'round'.
+--- @field roundCorners integer Bitmask of which corners round when rounding>0: TL=1, TR=2, BR=4, BL=8 (default 15=all, 0=none). Combine for sides: left=9, right=6, top=3, bottom=12. On/off only — every rounded corner shares the same radius (no per-corner radius). For segmented controls / grouped buttons / flat-edge cards.
+--- @field glyphFade boolean If false, this widget's icon/glyph colour changes are instant (no hover/state fade). Default true. Set false on dense list/tree rows to avoid fade lag while scrubbing.
+--- @field margin Vec2 Outer margin around this widget.
+--- @field marginMode string Margin inheritance: 'Default', 'Inherit', 'Override'.
+--- @field gap Vec2 Spacing inserted between this widget's children (x = between siblings in a line, y = between lines). Accounts for % sizing.
+--- @field translate Vec2 Paint-time offset applied to this widget and its whole subtree, in LOGICAL units like pos/size/margin (so an animation travels the same proportion at any UI Scale). Does NOT affect layout: nothing reflows, siblings do not move, and sizePx/posPx are unchanged - use it for animation, and pos/margin for placement. Clicks follow the offset. Default (0,0).
+--- @field scale Vec2 Paint-time scale of this widget and its whole subtree, pivoting on scaleOrigin. Does NOT affect layout (see translate). Text is MTSDF so it stays sharp at any scale. Clicks follow the scale. Default (1,1).
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2 Pivot for scale, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field opacity number 0..1 paint-time opacity for this widget and its whole subtree, multiplied into every colour at composite time. Inherits multiplicatively through nested widgets. Default 1.
+--- @field alignItems string Cross-axis alignment of children (flexbox align-items): 'start'|'center'|'end'|'stretch'. Default 'start'.
+--- @field alignSelf string This child's own cross-axis override (flexbox align-self): 'auto'|'start'|'center'|'end'|'stretch'. Default 'auto' = use parent's alignItems.
+--- @field justifyContent string Main-axis distribution of children (flexbox justify-content): 'start'|'center'|'end'|'space-between'|'space-around'. Default 'start'.
+--- @field mp Vec2 Write-only: sets both margin and padding to the same value.
+--- @field bgFrame boolean Whether to draw the background frame.
+--- @field cursor string Runtime mouse cursor override: 'auto' (widget default), 'ew-resize', or 'ns-resize'. Kept while the widget is pressed, including outside its bounds.
+--- @field dragHighlight boolean Whether the engine paints its built-in drag-over highlight on this widget (a halo just outside the rect, in the config hover color, as thick as the widget's resolved rounding). Default true. Set false on a drop target that styles its own drop state, so the two do not stack into what looks like a rendering artifact.
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color Background color.
+--- @field borderColor Color Border color. Decides whether an outline is drawn at all; borderWidth only sets how thick.
+--- @field borderWidth number Outline thickness in UI units (default 1). Drawn INWARD from the widget's edge like a CSS border, so it never changes layout or the widget's size, and it does NOT inset children - add padding if you want clearance. The inner corner radius is the outer radius minus this width, floored at 0 (CSS's rule). Floored at one physical pixel so a hairline never fades out at a low UI scale; 0 = no outline.
+--- @field textColor Color Text color.
+--- @field fontSize number Font size override; 0 = use theme default.
+--- @field fontBold boolean If true, use bold font.
+--- @field fontName string Font face name override.
+--- @field textAlign Vec2 Text alignment: x 0=left 0.5=center 1=right, y 0=top 0.5=center 1=bottom.
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean Draw a coloured outline behind this widget's text (one edge-biased MTSDF pass, not shifted copies). Default false.
+--- @field outlineColor Color Outline colour. Default black.
+--- @field outlineWidth number Outline thickness in SCREEN pixels (not logical units - don't divide by UI Scale). Default 2; capped at half the font's SDF range.
+--- @field outline2Color Color Colour of the optional second, outer outline ring. Default black.
+--- @field outline2Width number Width of the second (outer) outline ring in screen px; 0 = no second ring (default). Drawn behind the first, so make it wider than outlineWidth for a double-outline look.
+--- @field effectOutline boolean If true, the `fx` domain-warp and reveal effects are applied to the shadow and outline passes as well, so the whole glyph warps together instead of the fill sliding off a static outline. Shape/shading (cornerRound, bevel) and pattern stay fill-only. Default false.
+--- @field shadow boolean Draw a soft drop shadow behind this widget's text. Default false.
+--- @field shadowColor Color Shadow colour. Default black at ~63% alpha.
+--- @field shadowOffset Vec2 Shadow offset in SCREEN pixels (not logical units). Default (2,2).
+--- @field shadowSoftness number Shadow fade reach in SCREEN pixels outside the glyph edge. Default 2; 0 = a hard offset copy.
+--- @field weight number Fill edge dilation in SCREEN pixels: positive = bolder, negative = thinner. Default 0. Faux-bold/thin without swapping the font face.
+--- @field fx table Grouped niche MTSDF text effects (write-only; unlisted keys reset to default, so `fx = {...}` sets the complete warp state; nil clears all). Fields, all 0..1 unless noted: cornerRound, bevel, bevelLight (light azimuth 0..2pi), melt, glitch, bend, twist, wave, hollow; reveal = { amount, mask='noise'|'linear'|'radial', param, edge }; pattern = { kind='halftone'|'dither'|'contour', scale, angle }. See the FX Playground editor tool.
+--- @field fill table Write-only 2-color fill gradient: { top=Color, bottom=Color, along='y'|'x' }.
+--- @field layers table Array of stacked text layers, each { d=dilate, soft=glow, hollow=hollowness (0 solid..1 thin tube), off=Vec2 shadow offset, color=, colorBottom=, along='y'|'x' }. When set, the layer stack REPLACES the base fill/outline/shadow.
+--- @field pixelSnap boolean Whether this widget's layout is snapped to whole pixels. Default true; set false on smoothly animated widgets so sub-pixel motion doesn't jitter.
+--- @field ellipsis boolean Truncate overflowing single-line text with '...'. Default true; false lets the text overflow freely.
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer General-purpose integer tag for Lua use.
+--- @field showNoValue boolean If true, the widget displays an indeterminate / no-value state.
+--- @field onHoverEx fun(widget:Widget, ...) Lua function called when the mouse enters the widget. Receives the widget and event-specific arguments.
+--- @field onHoverEndEx fun(widget:Widget, ...) Lua function called when the mouse leaves the widget. Receives the widget and event-specific arguments.
+--- @field onFocusEx fun(widget:Widget, ...) Lua function called when the widget gains keyboard focus. Receives the widget and event-specific arguments.
+--- @field onFocusEndEx fun(widget:Widget, ...) Lua function called when the widget loses keyboard focus. Receives the widget and event-specific arguments.
+--- @field onPressStartEx fun(widget:Widget, ...) Lua function called when a press begins. Receives the widget and event-specific arguments.
+--- @field onPressCancelEx fun(widget:Widget, ...) Lua function called when a press is canceled. Receives the widget and event-specific arguments.
+--- @field onPressEx fun(widget:Widget, ...) Lua function called when the widget is clicked. Receives the widget and event-specific arguments.
+--- @field onRightPressEx fun(widget:Widget, ...) Lua function called when the widget is right-clicked. Receives the widget and event-specific arguments.
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...) Lua function called when the mouse moves over the widget while pressed. Receives the widget and event-specific arguments.
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...) Lua function called when the widget's value changes via user interaction. Receives the widget and event-specific arguments.
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any) Lua function called once when an edit gesture finishes (scrub released, typed edit confirmed) and the value differs from the gesture start. Receives the widget, the committed value and the value from before the gesture — e.g. for one-step undo.
+--- @field onDragStartEx fun(widget:Widget):any Lua function called when a drag operation starts on this widget. Return the drag payload (Object, ServerObject, string, ...) to start a drag, plus optionally a second return value with a table of payloads; return nil to not start one.
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean? Lua function called when another widget is dragged over this one. var/varList = the dragged payload(s), pos = position within the widget (0..1). Return false to reject the drop; anything else accepts.
+--- @field onDragLeaveEx fun(widget:Widget) Lua function called when a dragged widget leaves this one.
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean? Lua function called when a drag is dropped on this widget (only if onDragOverEx accepted). var/varList = the dropped payload(s), pos = position within the widget (0..1). Return false to reject the drop.
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table) Lua function called on every drop target (any widget with onDragOver wired) when a drag STARTS anywhere (active=true) and when it ends (active=false) - unlike onDragOver, which only fires once the cursor is already over this widget. Use it to show the widget as an available target for a payload it would accept: test var the same way onDragOverEx does. Fires on every exit path, including a cancelled drag, so the 'available' look always gets cleared.
+--- @field onPress string Name of the window-script function called when the widget is clicked (use onPressEx to assign a Lua function directly).
+--- @field onPressStart string Name of the window-script function called when a press begins.
+--- @field onPressCancel string Name of the window-script function called when a press is canceled.
+--- @field onMouseMove string Name of the window-script function called when the mouse moves over the widget while pressed.
+--- @field onHover string Name of the window-script function called when the mouse enters the widget.
+--- @field onHoverEnd string Name of the window-script function called when the mouse leaves the widget.
+--- @field onFocus string Name of the window-script function called when the widget gains keyboard focus.
+--- @field onFocusEnd string Name of the window-script function called when the widget loses keyboard focus.
+--- @field onKeyDown string Name of the window-script function called on key-down while the widget is focused. Receives (widget, key), the key name spelled as in Input:KeyDown.
+--- @field onKeyUp string Name of the window-script function called on key-up while the widget is focused. Receives (widget, key), the key name spelled as in Input:KeyDown.
+--- @field onValueChange string Name of the window-script function called when the widget's value changes via user interaction.
+--- @field onValueCommit string Name of the window-script function called once when an edit gesture finishes with a changed value (see onValueCommitEx). Receives (widget, value, oldValue).
+--- @field onDragStart string Name of the window-script function called when a drag operation starts on this widget.
+--- @field onDragOver string Name of the window-script function called when another widget is dragged over this one.
+--- @field onDragLeave string Name of the window-script function called when a dragged widget leaves this one.
+--- @field onDragEnd string Name of the window-script function called when a drag operation ends.
 --- @field value Interp The edited curve (a copy - assign it back after changing it in Lua). Click adds a key, Ctrl+click removes one, keys and tangent handles are dragged.
 InterpEdit = {}
+
+--[[
+Sets widget properties from a table and returns the widget for chaining.
+
+[View Documentation](https://docs.atomontage.com/api/InterpEdit#InterpEdit-Set-table-properties)
+]]
+--- @param properties table
+--- @return InterpEdit
+function InterpEdit:Set(properties) end
+
+--[[
+Finds a descendant widget by name. Returns nil if not found.
+
+[View Documentation](https://docs.atomontage.com/api/InterpEdit#Widget-WidgetByName-string-name)
+]]
+--- @param name string
+--- @return Widget
+function InterpEdit:WidgetByName(name) end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/Joint)
+]]
+--- @class Joint
+--- @field active boolean Get/Set whether the component is active
+--- @field activeInHierarchy boolean (readonly) Get whether the component is active in hierarchy
+--- @field object Object (readonly) Get the object this component is attached to
+--- @field obj Object (readonly) Get the object this component is attached to
+--- @field isDestroyed boolean (readonly) Get whether the component is destroyed
+--- @field type string (readonly) Get the type name of the component
+--- @field onePerObject boolean (readonly) Whether this component type is limited to a single instance per object
+--- @field other Object The object this one is held to (the base), or nil for the world. The joint's axes stay fixed in it: of a wheel on a car the joint is on the wheel and the car is `other`. Setting it binds the joint again where the two objects are then.
+--- @field anchor Vec3 Where the joint is, in this object's own frame.
+--- @field axis Vec3 The joint's x axis in this object's own frame (default 1,0,0): twist is the turn about it, slide 'x' is along it, swing is it leaning away.
+--- @field axisY Vec3 The joint's y axis in this object's own frame (default 0,1,0; made square to `axis`). z is across both.
+--- @field steer number Degrees. Turns the joint's axes on the other object about the joint's own y axis, without binding again: of a wheel (SetWheel: axle = x, suspension = y) it is the steering angle. Set it every frame from input; change it gradually (a jump is pulled in over a few physics steps and jolts the wheel).
+--- @field otherAnchor Vec3 Where the joint is on the other object, in its frame (in the world if there is none). Taken by itself from where the two objects are when the joint is bound; set it by hand when the two ends are apart, as of a rope (SetDistance). Rebind() takes it again.
+--- @field enabled boolean Off: the joint holds nothing. Setting it true also mends a broken joint.
+--- @field collide boolean Whether the two objects collide with each other. Default false.
+--- @field breakForce number N. Carrying more than this in any sim step the joint breaks: `broken` becomes true, `enabled` false, events.jointBreak and `onBreak` fire. 0 (default) = never.
+--- @field breakTorque number N m, the same for the turning force it carries. 0 = never.
+--- @field broken boolean (readonly) The joint broke under its load.
+--- @field removeOnBreak boolean What happens to a joint that breaks. false (default): it stays on the object, disabled, with all its settings, and `enabled = true` joins the two objects again. true: the component is removed after its break event.
+--- @field load number (readonly) How close the joint came to breaking in the last physics update: the largest force and torque it carried against breakForce and breakTorque, 1 = at the limit. 0 without limits. For creaking before it snaps.
+--- @field onBreak fun() Called once when this joint breaks: function(joint, info), info as in events.jointBreak. Server. Kept in Lua, so set it again after a Lua reset (in Start).
+--- @field force Vec3 (readonly) N, world: what the joint pushed this object with in the last physics step.
+--- @field torque Vec3 (readonly) N m, world: the turning force it put on this object.
+--- @field anchorWorld Vec3 (readonly) Where the joint is on this object now, world.
+--- @field axisWorld Vec3 (readonly) The joint's x axis now, world (it belongs to `other`).
+--- @field axisYWorld Vec3 (readonly) The joint's y axis now, world.
+--- @field otherAnchorWorld Vec3 (readonly) Where the joint is on the other object now, world. The same place as anchorWorld unless a slide is free or limited, the joint is a rope, or it is being pulled open.
+Joint = {}
+
+--[[
+True if both reference the same instance.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#boolean-eq-Joint-a-Joint-b)
+]]
+--- @param a Joint
+--- @param b Joint
+--- @return boolean
+function Joint:__eq(a, b) end
+
+--[[
+What the joint allows along one of its axes. axis: 'x', 'y', 'z' (slides, metres), 'twist' (turn about the x axis, degrees, within -180..180) or 'swing' (the x axis leaning away). mode: 'locked', 'free' or 'limited'. With 'limited', a and b are min and max; for 'swing' they are the cone's angles about the joint's y and z (one number: a round cone).
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetMode-string-axis-string-mode-number-a-number-b)
+]]
+--- @param axis string
+--- @param mode string
+--- @param a? number
+--- @param b? number
+--- @return nil
+function Joint:SetMode(axis, mode, a?, b?) end
+
+--[[
+mode, a, b as given to SetMode.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#string-number-number-GetMode-string-axis)
+]]
+--- @param axis string
+--- @return string, number, number
+function Joint:GetMode(axis) end
+
+--[[
+A spring along 'x', 'y', 'z', about 'twist', or on the 'swing', pulling to target (default 0). For 'swing' the target is a direction, given as two angles (target, target2: about the joint's y and about its z, as SetSwingTarget): the spring turns the joint's x axis there the shortest way and holds it, which is how a limb of a ragdoll keeps a pose. hertz is how fast it swings (0 = off), damping how soon it stops (1 = without swinging, default). Stiff and damped it is a servo that holds a position. Not on a locked axis.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetSpring-string-axis-number-hertz-number-damping-number-target-number-target2)
+]]
+--- @param axis string
+--- @param hertz number
+--- @param damping? number
+--- @param target? number
+--- @param target2? number
+--- @return nil
+function Joint:SetSpring(axis, hertz, damping?, target?, target2?) end
+
+--[[
+hertz, damping, target.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#number-number-number-GetSpring-string-axis)
+]]
+--- @param axis string
+--- @return number, number, number
+function Joint:GetSpring(axis) end
+
+--[[
+The spring in real units, in place of SetSpring's frequency: stiffness in N per metre for 'x', 'y', 'z', in N m per radian for 'twist' and 'swing'; damping in N s per metre or N m s per radian (0 = none; 2 * sqrt(stiffness * mass carried) settles without swinging). It gives by load / stiffness whatever it carries, which a frequency does not: use it for a suspension (stiffness = weight on the wheel / how far it should sink) and for a pose that has to be hit. Targets as in SetSpring, in metres or degrees.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetSpringStiffness-string-axis-number-stiffness-number-damping-number-target-number-target2)
+]]
+--- @param axis string
+--- @param stiffness number
+--- @param damping? number
+--- @param target? number
+--- @param target2? number
+--- @return nil
+function Joint:SetSpringStiffness(axis, stiffness, damping?, target?, target2?) end
+
+--[[
+stiffness, damping in real units; 0 while the spring is given as a frequency.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#number-number-GetSpringStiffness-string-axis)
+]]
+--- @param axis string
+--- @return number, number
+function Joint:GetSpringStiffness(axis) end
+
+--[[
+A motor along 'x', 'y', 'z' (m/s, N) or about 'twist' (deg/s, N m): brings the speed to `speed` with at most maxForce. Speed 0 is a brake; maxForce 0 = off. Not on a locked axis. NaN or infinity raises an error, as in every Joint setter. For 'swing' (deg/s, N m) it turns the joint's x axis to the swing target at that speed and holds it there; speed 0 is a brake wherever it points, which makes a limp joint stiff.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetMotor-string-axis-number-speed-number-maxForce)
+]]
+--- @param axis string
+--- @param speed number
+--- @param maxForce number
+--- @return nil
+function Joint:SetMotor(axis, speed, maxForce) end
+
+--[[
+Where the swing spring and the swing motor turn the joint's x axis to: the direction the base's x axis has after a turn about the joint's y and about its z, in degrees (the two together are one turn about an axis across x). 0, 0 = where the joint was bound.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetSwingTarget-number-aboutY-number-aboutZ)
+]]
+--- @param aboutY number
+--- @param aboutZ number
+--- @return nil
+function Joint:SetSwingTarget(aboutY, aboutZ) end
+
+--[[
+aboutY, aboutZ in degrees.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#number-number-GetSwingTarget)
+]]
+--- @return number, number
+function Joint:GetSwingTarget() end
+
+--[[
+The swing target from a direction in the world: the joint's x axis on this object is to point there (aiming a turret, an arm reaching for a point). Worked out against the other object as it is now, so call it again when that turns.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetSwingTargetDirection-Vec3-direction)
+]]
+--- @param direction Vec3
+--- @return nil
+function Joint:SetSwingTargetDirection(direction) end
+
+--[[
+speed, maxForce.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#number-number-GetMotor-string-axis)
+]]
+--- @param axis string
+--- @return number, number
+function Joint:GetMotor(axis) end
+
+--[[
+Keeps the two anchors between min and max metres apart: a rope is (0, length), a rod (length) alone. Usually with all slides free. No arguments: off.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetDistance-number-min-number-max)
+]]
+--- @param min? number
+--- @param max? number
+--- @return nil
+function Joint:SetDistance(min?, max?) end
+
+--[[
+on, min, max.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#boolean-number-number-GetDistance)
+]]
+--- @return boolean, number, number
+function Joint:GetDistance() end
+
+--[[
+Where the joint is now: 'x', 'y', 'z' in metres, 'twist' and 'swing' in degrees ('swingY', 'swingZ': the swing as the two angles of SetSwingTarget), 'distance' between the anchors in metres.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#number-GetPosition-string-axis)
+]]
+--- @param axis string
+--- @return number
+function Joint:GetPosition(axis) end
+
+--[[
+Preset: everything locked, a weld (the default).
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetFixed)
+]]
+--- @return nil
+function Joint:SetFixed() end
+
+--[[
+Preset: twist free, the rest locked: a door, a wheel without suspension.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetHinge)
+]]
+--- @return nil
+function Joint:SetHinge() end
+
+--[[
+Preset: twist and swing free, slides locked: a ball joint.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetBall)
+]]
+--- @return nil
+function Joint:SetBall() end
+
+--[[
+Preset: slide 'x' free, the rest locked.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetSlider)
+]]
+--- @return nil
+function Joint:SetSlider() end
+
+--[[
+Preset: twist free, slide 'y' limited to +-travel metres (default 0.15) on a spring (default 3 Hz, damping 0.7): a wheel on a suspension. Drive it with SetMotor('twist', ...).
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-SetWheel-number-hertz-number-damping-number-travel)
+]]
+--- @param hertz? number
+--- @param damping? number
+--- @param travel? number
+--- @return nil
+function Joint:SetWheel(hertz?, damping?, travel?) end
+
+--[[
+Takes the joint's place on the other object again from where the two objects are now.
+
+[View Documentation](https://docs.atomontage.com/api/Joint#nil-Rebind)
+]]
+--- @return nil
+function Joint:Rebind() end
 
 --[[
 ---
@@ -2807,11 +5205,140 @@ InterpEdit = {}
 [View Documentation](https://docs.atomontage.com/api/Label)
 ]]
 --- @class Label : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field text string
 --- @field labelType string
 --- @field multiLine boolean
+--- @field maxLines integer With multiLine: at most this many lines; longer text keeps its first lines as they wrap, and the last line is cut in the middle with '…' so the end of the text stays readable (file names: 'Pasted image' / '2026-1…21.13.png'). Hovering it shows the whole text. 0 = any (default). Only what is shown is cut - text keeps the whole string.
+--- @field centerInkY boolean Centre single-line text vertically by its letters (cap/digit height) instead of the line box, which leaves room for descenders and makes the text sit slightly high, e.g. next to a switch or icon. Same as Button and Header labels. Default false.
 --- @field maxWidth number
 Label = {}
+
+--- @param properties table
+--- @return Label
+function Label:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Label:WidgetByName(name) end
 
 --[[
 `Client`
@@ -3248,6 +5775,63 @@ function Mat4.Ortho(left, right, bottom, top, zNear, zFar) end
 --- @class Material
 Material = {}
 
+--- The shared material of a Material asset, the instance the renderer draws with. Raises an error for anything but a Material asset.
+--- @param asset Asset
+--- @return Material
+function Material.FromAsset(asset) end
+
+--[[
+The material's name.
+
+[View Documentation](https://docs.atomontage.com/api/Material#string-GetName)
+]]
+--- @return string
+function Material:GetName() end
+
+--[[
+Sets a shader uniform of this material. Client-side: only a rendering client draws, a server's materials change nothing on screen. The value is converted on every draw to the type the shader declares (a number feeds float, int, uint and boolean uniforms; a Vec/Color/Quat/Mat4 or a table of numbers feeds vectors, matrices and arrays; a texture Asset feeds a sampler). Missing components read 0, extra ones are dropped. Applies from the next frame, survives shader hot reloads and Lua resets, and is not saved or replicated. nil resets the name.
+
+[View Documentation](https://docs.atomontage.com/api/Material#nil-Set-string-name-numberbooleanVec2Vec3Vec4ColorQuatMat4tableAsset-value)
+]]
+--- @param name string
+--- @param value number|boolean|Vec2|Vec3|Vec4|Color|Quat|Mat4|table|Asset?
+--- @return nil
+function Material:Set(name, value) end
+
+--[[
+The value this material feeds for the uniform, without the engine's own: set from Lua, else saved in the .aeMaterial, else a shader global (Client:SetShaderGlobal); nil when none.
+
+[View Documentation](https://docs.atomontage.com/api/Material#any-Get-string-name)
+]]
+--- @param name string
+--- @return any
+function Material:Get(name) end
+
+--[[
+Drops the value set from Lua for the name (all of them without a name), back to the saved value.
+
+[View Documentation](https://docs.atomontage.com/api/Material#nil-Reset-string-name)
+]]
+--- @param name string?
+--- @return nil
+function Material:Reset(name) end
+
+--[[
+The uniforms of the shaders this material drew with in its last frames, as an array of { name, type ('float', 'vec4', 'mat4', 'sampler'...), array, declared, source, value }. source is 'engine' (fed by the engine, value nil), 'lua', 'material' (saved in the .aeMaterial), 'global' or 'unset' (nothing feeds it, it reads 0; see Client:GetShaderErrors). Values set for names no shader declares follow with declared = false. Empty until the material has drawn.
+
+[View Documentation](https://docs.atomontage.com/api/Material#table-GetParams)
+]]
+--- @return table
+function Material:GetParams() end
+
+--[[
+Frame number of the material's last draw, 0 if it never drew.
+
+[View Documentation](https://docs.atomontage.com/api/Material#integer-GetLastDrawnFrame)
+]]
+--- @return integer
+function Material:GetLastDrawnFrame() end
+
 --- @param name string
 --- @return boolean
 function Material:HasProperty(name) end
@@ -3257,13 +5841,13 @@ function Material:HasProperty(name) end
 function Material:GetPropertyVec3(name) end
 
 --- @param name string
+--- @return Vec4
+function Material:GetPropertyVec4(name) end
+
+--- @param name string
 --- @param vec Vec3
 --- @return nil
 function Material:SetPropertyVec3(name, vec) end
-
---- @param name string
---- @return Vec4
-function Material:GetPropertyVec4(name) end
 
 --- @param name string
 --- @param vec Vec4
@@ -3271,6 +5855,8 @@ function Material:GetPropertyVec4(name) end
 function Material:SetPropertyVec4(name, vec) end
 
 --[[
+Older form of Set.
+
 Feeds a live `Vec3`/`Vec4` value into a shader uniform without rebuilding or reloading shaders — the practical way to drive a "maker-settable" uniform (e.g. from a UI slider). Notes:
 - The named field must already exist in a UBO the material actually uses; a brand-new UBO at an unused binding won't get filled. Pack scalars into a `Vec4`.
 - The value applies on the **next frame**; no [`Client:ReloadShaders`](./client.mdx) needed for the value itself.
@@ -3278,13 +5864,12 @@ Feeds a live `Vec3`/`Vec4` value into a shader uniform without rebuilding or rel
 - Get the shared material the renderer actually draws with `Scene:CreateMaterial("name")` (returns the cached instance, not a copy).
 
 See also the typed [`SetPropertyVec3`](#nil-SetPropertyVec3-string-name-Vec3-vec) / [`SetPropertyVec4`](#nil-SetPropertyVec4-string-name-Vec4-vec).
-
-[View Documentation](https://docs.atomontage.com/api/Material#nil-SetProperty-string-name-Vec3Vec4-vec)
+[View Documentation](https://docs.atomontage.com/api/Material#nil-SetProperty-string-name-any-value)
 ]]
 --- @param name string
---- @param vec Vec3|Vec4
+--- @param value any
 --- @return nil
-function Material:SetProperty(name, vec) end
+function Material:SetProperty(name, value) end
 
 --[[
 `Client`
@@ -3328,11 +5913,131 @@ function Mesh:AddVertex(pos, uv, color) end
 --- @return integer
 function Mesh:AddVertex(pos, color) end
 
+--[[
+Adds a vertex with UV, color and normal (local to the object). The other forms give the normal (0, 1, 0). Only lit materials read it ('vertex-color-lit': Vec3(0, 0, 0) takes every point light at full strength, for lines and points). Returns its index.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#integer-AddVertex-Vec3-pos-Vec2-uv-Color-color-Vec3-normal)
+]]
+--- @param pos Vec3
+--- @param uv Vec2
+--- @param color Color
+--- @param normal Vec3
+--- @return integer
+function Mesh:AddVertex(pos, uv, color, normal) end
+
 --- @param a integer
 --- @param b integer?
 --- @param c integer?
 --- @return nil
 function Mesh:AddIndex(a, b, c) end
+
+--[[
+Adds separate lines in one call: the points are taken in pairs (1-2, 3-4, ...), each placed at origin + point * scale (origin (0, 0, 0) and scale 1 when left out). color is one colour, or a table with one per point. For a mesh with the Lines topology. Keep a table of points for a shape drawn many times and pass where and how big each copy is: far cheaper than AddVertex and AddIndex per line.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddLines-Vec3-points-ColorColor-color-Vec3-origin-number-scale)
+]]
+--- @param points Vec3[]
+--- @param color Color|Color[]
+--- @param origin Vec3?
+--- @param scale number?
+--- @return nil
+function Mesh:AddLines(points, color, origin, scale) end
+
+--[[
+Adds one line through all the points in order, back to the first one when closed is true; each point placed at origin + point * scale. For a mesh with the Lines topology.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddPolyline-Vec3-points-ColorColor-color-boolean-closed-Vec3-origin-number-scale)
+]]
+--- @param points Vec3[]
+--- @param color Color|Color[]
+--- @param closed boolean?
+--- @param origin Vec3?
+--- @param scale number?
+--- @return nil
+function Mesh:AddPolyline(points, color, closed, origin, scale) end
+
+--[[
+Adds triangles in one call: the points are taken in threes, each placed at origin + point * scale. With doubleSided every triangle also faces the other way (same vertices). color is one colour, or a table with one per point.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddTriangles-Vec3-points-ColorColor-color-boolean-doubleSided-Vec3-origin-number-scale)
+]]
+--- @param points Vec3[]
+--- @param color Color|Color[]
+--- @param doubleSided boolean?
+--- @param origin Vec3?
+--- @param scale number?
+--- @return nil
+function Mesh:AddTriangles(points, color, doubleSided, origin, scale) end
+
+--[[
+Adds four-cornered faces in one call: the points are taken in fours, going round each face, as two triangles on four vertices. Otherwise as AddTriangles.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddQuads-Vec3-points-ColorColor-color-boolean-doubleSided-Vec3-origin-number-scale)
+]]
+--- @param points Vec3[]
+--- @param color Color|Color[]
+--- @param doubleSided boolean?
+--- @param origin Vec3?
+--- @param scale number?
+--- @return nil
+function Mesh:AddQuads(points, color, doubleSided, origin, scale) end
+
+--[[
+Adds one vertex per position and returns the index of the first; the others follow it. color is one colour, a table with one per vertex, or nil for white. Without uvs every uv is (0, 0), without normals every normal (0, 1, 0). Connect them with AddIndices.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#integer-AddVertices-Vec3-positions-ColorColor-color-Vec2-uvs-Vec3-normals)
+]]
+--- @param positions Vec3[]
+--- @param color Color|Color[]?
+--- @param uvs Vec2[]?
+--- @param normals Vec3[]?
+--- @return integer
+function Mesh:AddVertices(positions, color, uvs, normals) end
+
+--[[
+Adds every index of the table, each raised by base: with the value AddVertices returned as base, the table counts from 0 and can be kept and used again for every copy of the same shape.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddIndices-integer-indices-integer-base)
+]]
+--- @param indices integer[]
+--- @param base integer?
+--- @return nil
+function Mesh:AddIndices(indices, base) end
+
+--[[
+Adds a round line of the given radius through the points, as one skin with flat ends (closed: the last point joined to the first, no ends). sides is the number of faces around, 3 to 32, 8 when left out. Use it for thick lines, rings and beams instead of a chain of capsules: 8 vertices a point against 672 a capsule. With the Lines topology it adds a plain line through the points.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddTube-Vec3-points-number-radius-Color-color-boolean-closed-integer-sides)
+]]
+--- @param points Vec3[]
+--- @param radius number
+--- @param color Color
+--- @param closed boolean?
+--- @param sides integer?
+--- @return nil
+function Mesh:AddTube(points, radius, color, closed, sides) end
+
+--[[
+Adds the same shape once per position: the shape is built once, around (0, 0, 0) as its own position says, and every copy placed at position + vertex * scale. color and scale are one value for all copies, or a table with one per copy.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddShapes-Shape-shape-ColorColor-color-Vec3-positions-numbernumber-scale)
+]]
+--- @param shape Shape
+--- @param color Color|Color[]
+--- @param positions Vec3[]
+--- @param scale number|number[]?
+--- @return nil
+function Mesh:AddShapes(shape, color, positions, scale) end
+
+--[[
+Adds everything another mesh holds, its vertex colours multiplied by tint when given. For a second mesh showing the same geometry (an x-ray pass, an outline): build one, then add it to the other. Both need the same topology.
+
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddMesh-Mesh-source-Color-tint)
+]]
+--- @param source Mesh
+--- @param tint Color?
+--- @return nil
+function Mesh:AddMesh(source, tint) end
 
 --[[
 Adds a Shape (Box/Sphere/Capsule/Cylinder/Polyhedron) to the mesh as triangles or lines, tinted by `color`.
@@ -3608,6 +6313,18 @@ OpAdd = {}
 function OpAdd:Material(mat) end
 
 --[[
+Shade the shape's edges soft instead of sharp. By default an added shape is lit with crisp
+edges: normals are blended only within one voxel of an edge. Call this for things that should
+read as rounded or worn (a cushion, an eased table edge, a boulder made of boxes).
+Curved surfaces (spheres, capsules, cylinder sides) look the same either way.
+
+[View Documentation](https://docs.atomontage.com/api/OpAdd#OpAdd-SoftEdges-number-voxels)
+]]
+--- @param voxels number?
+--- @return OpAdd
+function OpAdd:SoftEdges(voxels) end
+
+--[[
 `Client`
 `Server`
 
@@ -3778,27 +6495,56 @@ Project an image onto the voxels (works on Add/Paint/Remove). The image replaces
 Color to tint it. Projected along `dir` (planar): lands only on the face toward `dir`, fading out on
 angled faces (decal-style). Use TriplanarTexture to cover every face without fading instead.
 
-[View Documentation](https://docs.atomontage.com/api/OpBaseTextured#OpBaseTextured-Texture-stringAssetAssetLinknil-tex-Vec3-dir-number-scale-stringAssetAssetLinkfalsenil-normal)
+[View Documentation](https://docs.atomontage.com/api/OpBaseTextured#OpBaseTextured-Texture-stringAssetAssetLinknil-tex-Vec3-dir-number-scale-stringAssetAssetLinkfalsenil-normal-number-normalScale)
 ]]
 --- @param tex string|Asset|AssetLink|nil
 --- @param dir Vec3
 --- @param scale number?
 --- @param normal string|Asset|AssetLink|false|nil
+--- @param normalScale number?
 --- @return OpBaseTextured
-function OpBaseTextured:Texture(tex, dir, scale, normal) end
+function OpBaseTextured:Texture(tex, dir, scale, normal, normalScale) end
 
 --[[
 Texture voxels from all three world axes, blended by surface normal (works on Add/Paint/Remove).
 The image replaces color; set a Color to tint it.
 
-[View Documentation](https://docs.atomontage.com/api/OpBaseTextured#OpBaseTextured-TriplanarTexture-stringAssetAssetLinknil-tex-Vec3-anchor-number-scale-stringAssetAssetLinkfalsenil-normal)
+[View Documentation](https://docs.atomontage.com/api/OpBaseTextured#OpBaseTextured-TriplanarTexture-stringAssetAssetLinknil-tex-Vec3-anchor-number-scale-stringAssetAssetLinkfalsenil-normal-number-normalScale)
 ]]
 --- @param tex string|Asset|AssetLink|nil
 --- @param anchor Vec3?
 --- @param scale number?
 --- @param normal string|Asset|AssetLink|false|nil
+--- @param normalScale number?
 --- @return OpBaseTextured
-function OpBaseTextured:TriplanarTexture(tex, anchor, scale, normal) end
+function OpBaseTextured:TriplanarTexture(tex, anchor, scale, normal, normalScale) end
+
+--[[
+Place ONE image once, where you say: a sign, lettering, a marking, a logo (works on Add/Paint/Remove).
+Unlike Texture, the image is anchored at an explicit center, faces an explicit direction with an
+explicit up, has its own width and height in meters (so it keeps its aspect) and is not tiled.
+The image's alpha is respected: transparent pixels leave the voxels as they were, partly
+transparent ones blend, so letters with a transparent ground go straight onto a wall.
+The op's shape still decides WHICH voxels are touched - make it cover the rectangle and reach a few
+voxels behind and in front of the surface; with clamp the image stays inside its rectangle whatever
+the shape covers. Sampling is nearest-texel, one sample per voxel, no mips: author the image at one
+pixel per voxel (pixels across = width * voxels per meter) and keep it on the voxel grid.
+Legible capital height: about 5 voxels for a bold sans, 8 for a serif, 10 for a stencil face.
+```lua
+Vox:Paint(Box(c, Vec3(2.2, 0.7, 0.3))):Force(wall)
+  :Decal(signImage, { center = c, normal = Vec3(0, 0, 1), width = 2, height = 0.5 }):Run()
+Vox:Paint(Box(c, Vec3(3, 0.3, 1))):Force(deck)   -- floor: say where the top of the image points
+  :Decal(marking, { center = c, normal = Vec3(0, 1, 0), up = Vec3(0, 0, -1), width = 2.5 }):Run()
+```
+A Color tints the image. A Material given with it goes on every voxel of the shape, not only where
+the image is opaque. Texture()/TriplanarTexture() on the same op replace the decal and vice versa.
+
+[View Documentation](https://docs.atomontage.com/api/OpBaseTextured#OpBaseTextured-Decal-stringAssetAssetLinknil-image-DecalOptions-opts)
+]]
+--- @param image string|Asset|AssetLink|nil
+--- @param opts DecalOptions?
+--- @return OpBaseTextured
+function OpBaseTextured:Decal(image, opts) end
 
 --[[
 `Client`
@@ -4001,22 +6747,676 @@ Overlap = {}
 [View Documentation](https://docs.atomontage.com/api/Panel)
 ]]
 --- @class Panel : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field scroll boolean
 --- @field scrollX boolean
 --- @field scrollY boolean
+--- @field scrollGutter string Whether the vertical scrollbar's width stays reserved while nothing overflows (CSS scrollbar-gutter). 'Auto' (default): the bar takes its width only while the content overflows, so content that grows past the bottom narrows every '%'-wide child by the bar's width. 'Stable': the width is always reserved - the bar appears in it on overflow, otherwise it shows the panel's own background - so the content width never changes. Use 'Stable' where the content's height changes while it is shown (pages switched in one pane, lists filled in later). Takes effect with scrollY. 'auto' / 'stable' accepted too; any other value is an error.
 --- @field scrollPosY number
 --- @field scrollSpaceY number
 --- @field textureColor Color
 --- @field texture Asset
 --- @field textureScaleMode string
+--- @field textureScale number Destination size of one texel for 'Slice' and 'Tile', in LOGICAL units (default 1), so the texture scales with the UI like everything else. For exactly k physical pixels per texel (pixel art) set k / UI:GetUIScale(); texel edges then land on whole pixels.
+--- @field textureOffset Vec2 'Tile' only: where the pattern starts, in LOGICAL units from the top-left of the box the texture fills (CSS background-position: positive moves it right/down, negative left/up). Default (0, 0). Rounded to whole pixels.
+--- @field textureSlice table 9-slice insets for textureScaleMode 'Slice', in SOURCE TEXTURE PIXELS, CSS border-image-slice order {top, right, bottom, left}. Set a number for all four, or a table of 1-4 numbers expanded like CSS ({v}, {vertical, horizontal}, {top, horizontal, bottom}, {t, r, b, l}). Reads back as all four. The corners keep their size (textureScale), the edges stretch along one axis, the centre along both (or they tile: textureSliceEdges, textureSliceCenter). Default 0 (no border). An inset larger than the texture counts as the whole texture; when left+right (or top+bottom) covers the texture, that axis has no middle (CSS). The border split lines land on whole pixels. When the box is too small for the scaled borders on an axis, both borders on that axis shrink by one factor until they just meet; the other axis keeps its size.
+--- @field textureSliceCenter string What the 9-slice draws in its middle cell: 'stretch' (default), 'tile' (its own texels repeated at textureScale from the cell's top-left, the remainder clipped) or 'none' (border ring only).
+--- @field textureSliceEdges string What the 9-slice draws along its four edges: 'stretch' (default) or 'tile' (each edge repeats its own texels at textureScale along its length from its top or left end, the remainder clipped). The corners never scale.
 --- @field borders string
 --- @field glyph string
 --- @field glyphScaleMode string
+--- @field blendMode string How the panel's own drawing (background, glyph, texture, border) composites onto what is under it. 'Alpha' (default): covers by alpha. 'Additive': dst + src*a, adds light (glows, flashes, light rays; black adds nothing). 'Screen': src*a + dst*(1 - src*a), softer light that does not burn out to white (the classic logo-glow look). 'Multiply': dst * mix(1, src, a), darkens (shadows, tints; white changes nothing). Same names as particles' blendMode. Alpha always fades the effect out, so a soft-edged sprite works in every mode, and `opacity` (own or an ancestor's) scales it the same way. Not inherited: children draw with their own blendMode. Blends with whatever is already drawn under it; a transformed or opacity-faded subtree composites on the CPU, so it blends with the screen too, not with an offscreen layer. Any other value is an error. Drawn as 'Alpha' (with one warning in the log) on the rare windows that miss the UI window path: VR multiview, edited UI shaders.
 Panel = {}
+
+--- @param properties table
+--- @return Panel
+function Panel:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Panel:WidgetByName(name) end
 
 --- @param widget Widget
 --- @return nil
 function Panel:ScrollYToWidget(widget) end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitter)
+]]
+--- @class ParticleEmitter
+--- @field type string (readonly) Emitter type name, as passed to Particles:AddEmitter ("Time", "Burst").
+--- @field active boolean Whether the emitter emits. Default true.
+--- @field ownParams boolean Emit with this emitter's own params instead of the Particles component's shared params. Default false.
+--- @field params ParticleEmitterParams (readonly) This emitter's own emit parameters, edited in place. Used only while ownParams is true; kept while it is false.
+ParticleEmitter = {}
+
+--[[
+Resets the emitter's timers to the start of the effect.
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitter#nil-Restart)
+]]
+--- @return nil
+function ParticleEmitter:Restart() end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitterBurst)
+]]
+--- @class ParticleEmitterBurst
+--- @field count Rangei Particles in one burst, picked at random in the range. Emitted only when Particles:Burst() or this emitter's Burst() is called. Default Rangei(30, 30).
+ParticleEmitterBurst = {}
+
+--[[
+This emitter alone emits its count on the next update, if it is active (also on the clients).
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitterBurst#nil-Burst)
+]]
+--- @return nil
+function ParticleEmitterBurst:Burst() end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitterDistance)
+]]
+--- @class ParticleEmitterDistance
+--- @field perMeter number Particles for every meter the object moves, spread evenly along its path; nothing while it stands still. 0 to 1000, default 10.
+ParticleEmitterDistance = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitterParams)
+]]
+--- @class ParticleEmitterParams
+--- @field color1 Color Start colour; each particle gets a random blend of color1 and color2. Default white.
+--- @field color2 Color Second start colour, see color1. Default white.
+--- @field size Range Start size in meters, random in the range. Default Range(0.1, 0.2).
+--- @field speed Range Start speed in meters per second, random in the range. Default Range(1, 2).
+--- @field lifetime Range Seconds a particle lives, random in the range. Default Range(1, 2).
+--- @field direction Vec3 Main emit direction in the object's space (turns with the object); any length, zero means up. Default Vec3(0, 1, 0).
+--- @field spreadAngle number Degrees a particle's direction may tilt off direction, 0 to 180: 0 a straight jet, 90 a half sphere, 180 every direction (the default).
+--- @field neckRadius number Meters: particles start on a disc this wide facing direction, and the farther from its center one starts the more it tilts, the full spreadAngle at the rim (a nozzle). 0 (default) = all start at the object, directions spread evenly over the cone.
+--- @field rotation Range Start rotation in degrees, random in the range: billboards turn in the screen plane, cubes around a random axis per particle. Default Range(0, 0).
+--- @field shape string Where particles start: 'Cone' (default: at the object, or on the neck disc), 'Sphere' (a ball of shapeRadius), 'Box' (shapeSize, object axes), 'Ring' (a disc of shapeRadius facing direction) or 'Line' (shapeSize.x long, along the object's X axis).
+--- @field shapeRadius number Sphere, Ring: meters. Default 1.
+--- @field shapeSize Vec3 Box: its size in meters; Line: x is its length. Default Vec3(1, 1, 1).
+--- @field shapeThickness number Sphere, Ring, Box: 1 (default) = the whole volume / disc, 0 = only the surface / rim, between = a shell.
+--- @field shapeOutward boolean Directions out of the shape (the spread around them) instead of along direction: a sphere bursts, a ring spreads out, a box pushes from its faces. Default false.
+--- @field inheritVelocity number Fraction (0..1) of the object's velocity the emitters' particles start with, so a moving emitter's particles keep up with it. Default 0.
+--- @field spin Range Degrees per second the particles turn, random in the range; negative turns the other way (Range(-180, 180) spins both ways). Default Range(0, 0).
+--- @field spreadNeck number Concentrates the spread toward direction: each particle's tilt is divided by 1 + random(0, spreadNeck). 0 (default) = an even spread over spreadAngle; higher keeps more particles near direction, the full spreadAngle stays reachable.
+ParticleEmitterParams = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitterSub)
+]]
+--- @class ParticleEmitterSub
+--- @field trigger string 'Death' (default): a burst where a particle dies. 'Bounce': a burst where one bounces (collisions are checked on clients only). 'Trail': a stream from every live particle.
+--- @field generation integer The particles it reacts to: 0 (default) = those of the regular emitters (and Emit/EmitAt/BurstAt), n = those of a sub-emitter of generation n - 1. Its own particles are generation + 1. 0 to 8.
+--- @field count Rangei Death, Bounce: particles per event, random in the range. Default Rangei(10, 10).
+--- @field rate Range Trail: particles per second from each live particle, random in the range. Default Range(20, 20).
+--- @field inheritVelocity number Fraction (0..1) of the parent particle's velocity added to its particles. Default 0.
+ParticleEmitterSub = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleEmitterTime)
+]]
+--- @class ParticleEmitterTime
+--- @field delay Range Seconds between two emits, picked at random in the range for each emit. 0 emits once per update step. Default Range(0.05, 0.1). Returns a copy: assign a whole Range to change it.
+--- @field count Rangei Particles per emit, picked at random in the range. Default Rangei(1, 2).
+--- @field emitsPerSecond Range The same setting as delay, as a rate: Range(1 / delay.b, 1 / delay.a). 0 stands for delay 0 (once per update step). Default Range(10, 20).
+ParticleEmitterTime = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdater)
+]]
+--- @class ParticleUpdater
+--- @field type string (readonly) Updater type name, as passed to Particles:AddUpdater (see Particles.GetUpdaterTypes()).
+--- @field active boolean Whether the updater runs. Default true.
+ParticleUpdater = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterAcceleration)
+]]
+--- @class ParticleUpdaterAcceleration
+--- @field acceleration Vec3 m/s^2 added to every particle's velocity. Default gravity (0, -9.81, 0); sideways is wind, up is buoyancy.
+ParticleUpdaterAcceleration = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterAlphaOverLife)
+]]
+--- @class ParticleUpdaterAlphaOverLife
+--- @field curve Interp Alpha as a fraction of the start alpha (0..1) over the particle's life. Default: from 1 down to 0. Returns a copy.
+ParticleUpdaterAlphaOverLife = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterAttractor)
+]]
+--- @class ParticleUpdaterAttractor
+--- @field offset Vec3 The point, in meters from the emitter (world axes). Default (0, 2, 0).
+--- @field strength number m/s^2 toward the point; negative pushes away. Default 5.
+--- @field swirl number m/s^2 around the axis through the point (sign = direction). Default 0.
+--- @field axis Vec3 Axis the swirl turns around. Default up.
+--- @field radius number Both forces fade to nothing at this distance; 0 = full strength everywhere. Default 0.
+ParticleUpdaterAttractor = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterColorOverLife)
+]]
+--- @class ParticleUpdaterColorOverLife
+--- @field color Color The end color; each particle's rgb goes from its start color toward it (alpha is not used, see AlphaOverLife). Default white.
+--- @field curve Interp How far toward the end color (0..1) over the particle's life. Default: a straight blend from 0 to 1. Returns a copy.
+ParticleUpdaterColorOverLife = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterDrag)
+]]
+--- @class ParticleUpdaterDrag
+--- @field drag number Slowdown per second: velocity *= exp(-drag * dt), the same at any frame rate. 1 loses about 63% of the speed each second. >= 0, default 1.
+ParticleUpdaterDrag = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterLights)
+]]
+--- @class ParticleUpdaterLights
+--- @field maxLights integer Most particles of this system that carry a light at once, 1 to 64. Default 4. Every client also caps all particle lights together (128) and lights only systems whose reach is in view.
+--- @field selection string 'Spread' (default): every Nth particle by id, so a particle keeps its light all its life. 'Brightest': the brightest particles this frame (lights may hop between particles).
+--- @field intensity number Light strength, times the color. >= 0, default 1.
+--- @field radius number Meters the light reaches; it fades to nothing there. Default 4.
+--- @field inner number Meters around the particle at full strength. Default 0.
+--- @field falloff number How the light fades from the inner radius to the radius: (1 - t)^falloff. 0.1 to 16, default 2.
+--- @field useParticleColor boolean true (default): the light has the particle's current color; false: color.
+--- @field color Color The light color when useParticleColor is false. Default orange (1, 0.6, 0.25).
+--- @field fadeWithAlpha boolean Light times the particle's alpha, so it fades out with the particle. Default true.
+--- @field scaleWithSize boolean Radius times the particle's size / start size (Size over Lifetime shrinks or grows the light). Default false.
+--- @field curve Interp Intensity (0..1) over the particle's life. Default: fades in by 10%, full, fades out from 70%. Returns a copy.
+ParticleUpdaterLights = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterSizeOverLife)
+]]
+--- @class ParticleUpdaterSizeOverLife
+--- @field curve Interp Size as a fraction of the start size (0..1) over the particle's life (0 = birth, 1 = death). Default: from 1 down to 0. Returns a copy: assign a whole Interp to change it.
+ParticleUpdaterSizeOverLife = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterSpeedOverLife)
+]]
+--- @class ParticleUpdaterSpeedOverLife
+--- @field curve Interp How fast particles move along their velocity (0..1) over their life; the velocity itself stays with the force updaters. Default: from full speed to a stop. Returns a copy.
+ParticleUpdaterSpeedOverLife = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterSpinOverLife)
+]]
+--- @class ParticleUpdaterSpinOverLife
+--- @field curve Interp Spin as a fraction of the start spin over life. Default: from full spin to still. Returns a copy.
+ParticleUpdaterSpinOverLife = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/ParticleUpdaterTurbulence)
+]]
+--- @class ParticleUpdaterTurbulence
+--- @field strength number m/s^2 the noise field pushes with at its peaks. Default 3.
+--- @field frequency number Swirls per meter: higher gives smaller, busier swirls. Default 0.5.
+--- @field scroll Vec3 m/s the field drifts, so the pattern keeps changing. Default (0, 0.5, 0).
+ParticleUpdaterTurbulence = {}
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/Particles)
+]]
+--- @class Particles
+--- @field active boolean Get/Set whether the component is active
+--- @field activeInHierarchy boolean (readonly) Get whether the component is active in hierarchy
+--- @field object Object (readonly) Get the object this component is attached to
+--- @field obj Object (readonly) Get the object this component is attached to
+--- @field isDestroyed boolean (readonly) Get whether the component is destroyed
+--- @field type string (readonly) Get the type name of the component
+--- @field onePerObject boolean (readonly) Whether this component type is limited to a single instance per object
+--- @field params ParticleEmitterParams (readonly) Emit parameters shared by every emitter that does not use its own (ParticleEmitter.ownParams), edited in place.
+--- @field emitters ParticleEmitter[] (readonly) The emitters in order, as their own types (ParticleEmitterTime, ParticleEmitterBurst). A new table per read.
+--- @field emitterCount integer (readonly) Number of emitters.
+--- @field updaters ParticleUpdater[] (readonly) The updaters in the order they run, as their own types. A new table per read.
+--- @field updaterCount integer (readonly) Number of updaters.
+--- @field particleCount integer (readonly) Particles alive now (where the component is simulated).
+--- @field maxParticles integer Most particles alive at once; emitting past it drops the extra ones. 1 to 262144, default 1000.
+--- @field renderMode string How the particles are drawn: 'Sphere' (shaded sphere sprites, the default), 'Billboard' (camera-facing quads with texture), 'Cube' (axis-aligned cubes with voxel-style face light; size is the edge length) or 'Stretched' (quads stretched from the particle back along its velocity, turned to the camera: tracers, sparks, rain; the texture's top edge is the head, and without a texture a built-in streak with a round head; size is the width; see stretchLength).
+--- @field stretchLength number Stretched: the length at rest, in sizes. The length is size * clamp(stretchLength + speed * stretchSpeed, 1, stretchMax), never shorter than round. 0 to 1000, default 1.
+--- @field stretchSpeed number Stretched: the length added per m/s of speed, in sizes. 0 to 1000, default 0.5.
+--- @field stretchMax number Stretched: the longest length, in sizes. 1 to 1000, default 20.
+--- @field stretchTravelLimit boolean Stretched: never longer than the distance flown (age * speed), so a shot's streak does not reach back past the muzzle. Default false.
+--- @field stretchTail number Stretched without a texture: the built-in streak's tail width as a fraction of its head width; 1 = a capsule. 0 to 1, default 0.4.
+--- @field pixelated boolean Billboard and Stretched: drawn in the client's pixel look when it has one on (Client:SetParticlePixelRows); false keeps this system smooth (a soft glow in a pixel-art world). No effect while the look is off, or on Sphere and Cube. Default true.
+--- @field lit boolean Sphere and Cube: lit by the scene like voxels are - the client's ambient (Client:SetAmbient) dims or tints them and PointLight components light them; false keeps this system emissive (embers, sparks, glowing bits that should read in a dark cave). With the default ambient and no point lights both look the same. Billboard and Stretched are never lit. Default true.
+--- @field flipbookColumns integer Billboard flipbook: the texture is a grid of frames, this many across (1 to 64). 1 x 1 (default) = no flipbook.
+--- @field flipbookRows integer Billboard flipbook: frames down the texture (1 to 64); frames are read left to right, top to bottom. Default 1.
+--- @field flipbookFrames integer Frames used, from the first cell; 0 (default) = every cell.
+--- @field flipbookMode string Which frame a particle shows: 'OverLife' (default: the frames play over its life, flipbookCycles times), 'Fps' (they loop at flipbookFps from its birth) or 'Random' (one random frame per particle).
+--- @field flipbookCycles number OverLife: times through the frames over a life. Default 1.
+--- @field flipbookFps number Fps: frames per second. Default 10.
+--- @field softDistance number Billboard and Stretched soft particles:meters over which a quad fades out where it meets the scene behind it, instead of a hard cut line. 0 (default) = hard. 0 to 100.
+--- @field blendMode string Billboard and Stretched: how the quads mix with what is behind them. 'Alpha' (default) covers by alpha (smoke, dust); 'Additive' adds their light, scaled by alpha (fire, sparks, glow); 'Screen' is a softer additive that brightens without burning out to white; 'Premultiplied' is for textures whose color already carries their alpha (one texture can glow and cover); 'Multiply' darkens what is behind by the particle color (soot, scorch, shadows). Drawn in that order: covering ones first, light last.
+--- @field texture Asset Billboard and Stretched: the Texture asset each quad shows, tinted by the particle color; an Image is taken through its Texture. nil = none (Billboard: drawn as spheres until set; Stretched: the built-in streak). On a client it is nil until the asset has synced.
+--- @field paused boolean Frozen: nothing ages, moves or is emitted, the live particles stay drawn. Synced to the clients; scene files always start playing. See Play, Pause.
+--- @field simulationSpeed number Multiplies the time step: 0.5 half speed, 2 double. 0 to 10, default 1.
+--- @field simulationSpace string 'World' (default): the live particles stay where they were emitted. 'Local': they move and turn with the object.
+--- @field bounce boolean Same as collisionMode = 'Bounce' (true) or 'None' (false).
+--- @field collisionMode string What a particle does when it hits the world: 'None' (default, passes through), 'Bounce', 'Stick' (stops on the surface and stays) or 'Die'. A particle inside matter (born in a wall, or voxels added around it) hits nothing until it is out. Collisions are checked on clients (against the voxels they render) and, for systems a server script listens to with OnHit, on the server.
+--- @field simulationMode string 'Client' (default): every client simulates its own copy - cheap, cosmetic, players may see different particles. 'Server': the server's simulation is the truth - it runs at a fixed 60 steps a second with its own collisions, clients replay its births, take its collision results and twice-a-second keyframes, so everyone sees the same particles and OnHit / OnDeath match them. For gameplay-sized systems (tens to a few hundred particles).
+--- @field hitMinSpeed number Bounce: meters per second into the surface below which a hit is not reported to OnHit listeners (particles resting on the ground). Hits in the other modes are always reported. Slower hits never fire Bounce sub-emitters. Default 0.5.
+--- @field lifetimeAfterHit number Seconds a particle has left at most once it hits something: in 'Stick' how long it stays where it stuck, in 'Bounce' how long it bounces on (later hits do not extend it; 0 = it dies at its hit). Only ever shortens a life; the over-life curves run to their end over the shorter one. For what lingers on an impact a while, such as a piece of rubble until the lump a script makes there has arrived. Negative (default -1) = off: its own lifetime. A bounce off a surface steeper than maxSlope does not count.
+--- @field maxSlope number 'Stick' and 'Die': the steepest surface, in degrees off up, that takes a particle (0 = only flat floors, 90 = up to vertical walls). On a steeper one (a wall, an overhang) it bounces off as in 'Bounce' (bounceLoss) and goes on until a surface takes it: rubble that lies on the ground but bounces off walls. Those bounces are reported to OnHit as bounces (neither died nor stuck), only when faster than hitMinSpeed. 0 to 180, default 180 (every surface).
+--- @field bounceLoss Range Fraction of the speed a particle loses per bounce, random in the range: 0 keeps all of it, 0.5 half, 1 stops it. Clamped to 0..1, default Range(0.5, 0.5).
+Particles = {}
+
+--[[
+True if both reference the same instance.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#boolean-eq-Particles-a-Particles-b)
+]]
+--- @param a Particles
+--- @param b Particles
+--- @return boolean
+function Particles:__eq(a, b) end
+
+--[[
+Returns the emitter at index (1-based), or nil.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#ParticleEmitter-GetEmitter-integer-index)
+]]
+--- @param index integer
+--- @return ParticleEmitter
+function Particles:GetEmitter(index) end
+
+--[[
+Appends a new emitter of the type (one of Particles.GetEmitterTypes(): "Time", "Burst", "Distance", "Sub") with default settings and returns it.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#ParticleEmitter-AddEmitter-string-type)
+]]
+--- @param type string
+--- @return ParticleEmitter
+function Particles:AddEmitter(type) end
+
+--[[
+Removes the emitter at index (1-based) or the given emitter. Returns false if it was not found.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#boolean-RemoveEmitter-integerParticleEmitter-indexOrEmitter)
+]]
+--- @param indexOrEmitter integer|ParticleEmitter
+--- @return boolean
+function Particles:RemoveEmitter(indexOrEmitter) end
+
+--[[
+Moves the emitter at index from to index to (1-based).
+
+[View Documentation](https://docs.atomontage.com/api/Particles#boolean-MoveEmitter-integer-from-integer-to)
+]]
+--- @param from integer
+--- @param to integer
+--- @return boolean
+function Particles:MoveEmitter(from, to) end
+
+--[[
+Removes the live particles, resets the emitters and plays from the start (also on the clients, and unpaused).
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-Restart)
+]]
+--- @return nil
+function Particles:Restart() end
+
+--[[
+Unpauses (see paused).
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-Play)
+]]
+--- @return nil
+function Particles:Play() end
+
+--[[
+Freezes the simulation (see paused).
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-Pause)
+]]
+--- @return nil
+function Particles:Pause() end
+
+--[[
+Every active Burst emitter emits its count on the next update. Burst emitters emit nothing otherwise.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-Burst)
+]]
+--- @return nil
+function Particles:Burst() end
+
+--[[
+Calls fn after every step in which particles hit the world (collisionMode not 'None'), with an array of hits: {pos, normal, velocity (before the hit), impactSpeed (m/s into the surface), color, size, rot (its orientation as drawn: a Cube's turn, for a shape made where it landed), age, lifetime, generation, died, stuck (neither: it bounced off)}, and on the server also {surfaceColor, material, object} of what was hit. At most 512 a step. Returns an id for RemoveHitListener. On a server it also turns on the server's own collisions for this system. Listeners end with a Lua reset: register them in Start.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#integer-OnHit-fun-hitstable-particlesParticles-fn)
+]]
+--- @param p1 hits:table[]
+--- @param fn particles:Particles)
+--- @return integer
+function Particles:OnHit(fun(p1, fn) end
+
+--[[
+Stops the OnHit listener with that id.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-RemoveHitListener-integer-id)
+]]
+--- @param id integer
+--- @return nil
+function Particles:RemoveHitListener(id) end
+
+--[[
+Stops every OnHit listener of this system (in this Lua state).
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-ClearHitListeners)
+]]
+--- @return nil
+function Particles:ClearHitListeners() end
+
+--[[
+Calls fn after every step in which particles died, with an array of deaths: {pos, velocity, color, size, rot (its orientation as drawn), age, lifetime, generation, reason ('Lifetime' or 'Hit': a hit in collisionMode 'Die')}. At most 512 a step. Returns an id for RemoveDeathListener. On a server it also turns on the server's own collisions for this system (deaths by a hit). Listeners end with a Lua reset: register them in Start.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#integer-OnDeath-fun-deathstable-particlesParticles-fn)
+]]
+--- @param p1 deaths:table[]
+--- @param fn particles:Particles)
+--- @return integer
+function Particles:OnDeath(fun(p1, fn) end
+
+--[[
+Stops the OnDeath listener with that id.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-RemoveDeathListener-integer-id)
+]]
+--- @param id integer
+--- @return nil
+function Particles:RemoveDeathListener(id) end
+
+--[[
+Stops every OnDeath listener of this system (in this Lua state).
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-ClearDeathListeners)
+]]
+--- @return nil
+function Particles:ClearDeathListeners() end
+
+--[[
+Replaces the settings (emitters, updaters, emit parameters, look) with a ready effect and restarts: one of Particles.GetPresets() - Fire, Smoke, Sparks, Explosion, Rain, Snow, Dust Puff, Magic. Edit it from there.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-ApplyPreset-string-name)
+]]
+--- @param name string
+--- @return nil
+function Particles:ApplyPreset(name) end
+
+--- Static: the preset names ApplyPreset accepts.
+--- @return string[]
+function Particles.GetPresets() end
+
+--[[
+Emits count particles (default 1) at the object on the next update, with the shared emit parameters, the direction turned with the object. options: {count, dir, speed, size, lifetime, color, color2}, see EmitAt. A server's call reaches the clients too.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-Emit-integertable-countOrOptions)
+]]
+--- @param countOrOptions integer|table
+--- @return nil
+function Particles:Emit(countOrOptions) end
+
+--[[
+Emits particles at pos (world) on the next update with the shared emit parameters: EmitAt(pos [, count]), EmitAt(pos, dir [, count]) or EmitAt(pos, options). dir (world) replaces the emit direction; the spread still applies. options: {count = 1, dir : Vec3, speed, size, lifetime : number|Range, color, color2 : Color} replace those parameters for these particles. A server's call reaches the clients too.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-EmitAt-Vec3-pos-Vec3integertable-dirOrCountOrOptions-integer-count)
+]]
+--- @param pos Vec3
+--- @param dirOrCountOrOptions Vec3|integer|table
+--- @param count integer
+--- @return nil
+function Particles:EmitAt(pos, dirOrCountOrOptions, count) end
+
+--[[
+Emits particles evenly along the line from from to to (world) on the next update, with the shared emit parameters: a hitscan shot's smoke or tracer. EmitAlong(from, to [, perMeter = 10]) or EmitAlong(from, to, options): {perMeter, count (wins over perMeter), travelTime (seconds the shot took: particles nearer from start that much older, so the trail fades from the muzzle), dir, speed, size, lifetime, color, color2} as in EmitAt. A server's call reaches the clients too.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-EmitAlong-Vec3-from-Vec3-to-numbertable-perMeterOrOptions)
+]]
+--- @param from Vec3
+--- @param to Vec3
+--- @param perMeterOrOptions number|table
+--- @return nil
+function Particles:EmitAlong(from, to, perMeterOrOptions) end
+
+--[[
+The active Burst emitters (or only emitter: its index or itself) emit their counts at pos (world) on the next update, each with its parameters: BurstAt(pos [, dir] [, emitter]) or BurstAt(pos, options), options as in EmitAt plus emitter. A server's call reaches the clients too.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-BurstAt-Vec3-pos-Vec3integerParticleEmittertable-dirOrEmitterOrOptions-integerParticleEmitter-emitter)
+]]
+--- @param pos Vec3
+--- @param dirOrEmitterOrOptions Vec3|integer|ParticleEmitter|table
+--- @param emitter integer|ParticleEmitter
+--- @return nil
+function Particles:BurstAt(pos, dirOrEmitterOrOptions, emitter) end
+
+--[[
+Removes every live particle.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#nil-ClearParticles)
+]]
+--- @return nil
+function Particles:ClearParticles() end
+
+--- Static: the emitter type names AddEmitter accepts.
+--- @return string[]
+function Particles.GetEmitterTypes() end
+
+--[[
+Returns the updater at index (1-based), or nil.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#ParticleUpdater-GetUpdater-integer-index)
+]]
+--- @param index integer
+--- @return ParticleUpdater
+function Particles:GetUpdater(index) end
+
+--[[
+Appends a new updater of the type (one of Particles.GetUpdaterTypes(): "SizeOverLife") with default settings and returns it.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#ParticleUpdater-AddUpdater-string-type)
+]]
+--- @param type string
+--- @return ParticleUpdater
+function Particles:AddUpdater(type) end
+
+--[[
+Removes the updater at index (1-based) or the given updater.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#boolean-RemoveUpdater-integerParticleUpdater-indexOrUpdater)
+]]
+--- @param indexOrUpdater integer|ParticleUpdater
+--- @return boolean
+function Particles:RemoveUpdater(indexOrUpdater) end
+
+--[[
+Moves the updater at index from to index to (1-based); updaters run in list order.
+
+[View Documentation](https://docs.atomontage.com/api/Particles#boolean-MoveUpdater-integer-from-integer-to)
+]]
+--- @param from integer
+--- @param to integer
+--- @return boolean
+function Particles:MoveUpdater(from, to) end
+
+--- Static: the updater type names AddUpdater accepts.
+--- @return string[]
+function Particles.GetUpdaterTypes() end
 
 --[[
 `Client`
@@ -4068,6 +7468,8 @@ function PhysSimEvents:GetEvents(eventType) end
 --- @field radius number Range in meters; no light at and beyond it. Default 10.
 --- @field inner number Radius in meters up to which the light is at full intensity. Default 0.
 --- @field falloff number Exponent of the fade between inner and radius: (1 - t)^falloff. 1 = linear, 2 = default, higher = faster drop near the inner radius.
+--- @field shadows boolean Walls and objects block this light (cube shadow maps). Costs six extra voxel passes per light: only the few shadowed lights nearest the view get them (Dev/PointShadows/Lights, at most 4). Default false.
+--- @field volumetric number How thick the air it shines through is, 0..10: the light shows as a glow in it (dust, haze, smoke), its shadows as dark shafts. 0 = off (default), 0.3 = light haze, 1 = a clear glow, 3 = thick smoke. Only the few volumetric lights nearest the view show it (Dev/Volumetric/Lights, default 8).
 PointLight = {}
 
 --[[
@@ -4079,6 +7481,53 @@ True if both reference the same instance.
 --- @param b PointLight
 --- @return boolean
 function PointLight:__eq(a, b) end
+
+--[[
+Changes one parameter to value over seconds, from what it is now, with no call per frame: "intensity", "radius", "inner", "falloff", "volumetric", "color" (value is a Color). ease = "linear" (default), "in" (slow start), "out" (slow end), "inOut". Reading the parameter on the way gives the value at that moment; setting it directly, or a new Fade of it, ends this one. Runs on Time.time. On the server the steps reach clients at the server's tick rate: fade a light the client made for a smooth result.
+
+[View Documentation](https://docs.atomontage.com/api/PointLight#nil-Fade-string-param-numberColor-value-number-seconds-string-ease)
+]]
+--- @param param string
+--- @param value number|Color
+--- @param seconds number
+--- @param ease string?
+--- @return nil
+function PointLight:Fade(param, value, seconds, ease) end
+
+--[[
+Stops the fade of one parameter (or of all) where it is.
+
+[View Documentation](https://docs.atomontage.com/api/PointLight#nil-StopFade-string-param)
+]]
+--- @param param string?
+--- @return nil
+function PointLight:StopFade(param) end
+
+--[[
+Whether a fade of that parameter (or any) is still on its way.
+
+[View Documentation](https://docs.atomontage.com/api/PointLight#boolean-IsFading-string-param)
+]]
+--- @param param string?
+--- @return boolean
+function PointLight:IsFading(param) end
+
+--[[
+Makes the light flicker by itself, with no script Update: options = { amount = share of the intensity it swings by either way (default 0.25), radius = the same for the radius (default 0.1), speed = 1 for a torch flame, higher is more nervous (default 1), wave = "noise" (a flame, default) or "sine" (an even pulse; speed is then cycles a second), phase = 0..1 where it starts (default: different for each light) }. intensity and radius stay the steady values and can be set or faded meanwhile. Call it again to change something: options not named keep their value. Flicker(false) stops it. Saved with the light, and a server light flickers on each client at its frame rate.
+
+[View Documentation](https://docs.atomontage.com/api/PointLight#nil-Flicker-tableboolean-options)
+]]
+--- @param options table|boolean?
+--- @return nil
+function PointLight:Flicker(options) end
+
+--[[
+The flicker's options, or nil when the light does not flicker.
+
+[View Documentation](https://docs.atomontage.com/api/PointLight#table-GetFlicker)
+]]
+--- @return table?
+function PointLight:GetFlicker() end
 
 --[[
 `Client`
@@ -4548,6 +7997,22 @@ function Raycast:Run() end
 `Client`
 `Server`
 
+[View Documentation](https://docs.atomontage.com/api/RaycastMany)
+]]
+--- @class RaycastMany : Raycast
+--- @field Run fun(op: RaycastMany): (Hit|false)[]
+RaycastMany = {}
+
+--- @return fun()
+function RaycastMany:Run() end
+
+--- @return RaycastMany
+function RaycastMany:Draw() end
+
+--[[
+`Client`
+`Server`
+
 [View Documentation](https://docs.atomontage.com/api/Rect)
 ]]
 --- @class Rect
@@ -4663,7 +8128,14 @@ function Recti:Copy() end
 --- @field startSleeping boolean
 --- @field allowSleeping boolean
 --- @field centerOfMass Vec3
+--- @field centerOfMassByObject boolean If true (the default), the center of mass is the one counted from the object's voxels and follows them. Setting centerOfMass makes it false; setting it true puts the counted one back.
 --- @field gravityScale number
+--- @field friction number Friction of this body, 0 = ice, about 0.5 = stone, 1 and more = rubber. By default it comes from the body's physics material; setting it overrides that for this body, and setting a negative value goes back to the material. Reads as the value in use (-1 while it is from the material and the simulation has not made the body yet). Two bodies in contact use the geometric mean of their frictions; terrain has its own material's value (0.85, stone). Used by the new solver step only.
+--- @field restitution number Bounciness of this body, 0 = no bounce to 1 = bounces back to the height it fell from. By default it comes from the body's physics material; setting it overrides that for this body, and setting a negative value goes back to the material. Reads as the value in use (-1 while it is from the material and the simulation has not made the body yet). Two bodies in contact use the larger of their two values; terrain has its own material's value (0.3, stone). A contact slower than 1 m/s does not bounce. Used by the new solver step only.
+--- @field rollingResistance number How much the body resists rolling, 0 = rolls for ever. The same number resists a round body spinning in place on what it stands on (a ball of radius r slows by 2.5 times this times gravity / r). About 0.01 to 0.05 is a ball on hard ground, 0.2 a ball in sand. A freely rolling ball slows by 5/7 of this times gravity (0.05: 0.35 m/s2). By default it comes from the body's physics material (its rolling friction); setting it overrides that for this body, and setting a negative value goes back to the material. Reads as the value in use (-1 while it is from the material and the simulation has not made the body yet). Two bodies in contact use the larger of their two values; terrain has its own material's value (0.01, stone). Bodies that do not roll (a resting box) are not affected. Used by the new solver step only.
+--- @field linearDamping number Slows the body's travel wherever it is, like air: the part of its speed lost per second (1 = down to 37% in a second). 0 (default) = none. A falling body ends at gravity / linearDamping. Used by the new solver step only.
+--- @field angularDamping number Slows the body's spin wherever it is: the part of its angular velocity lost per second (1 = down to 37% in a second). Default 0.05, as in air: half of a spin is gone after 14 seconds. 0 = none. Used by the new solver step only.
+--- @field anchored boolean Holds the body in place. While true the body does not move at all: it is not simulated, its velocity is zero, and gravity, forces and impulses do nothing. Other bodies still collide with it, as with something fixed, and may rest and sleep on it. Can be switched at any time; switching wakes the bodies touching it, and releasing it lets it fall from rest. Moving the object from Lua while anchored moves it without pushing others along. Works with the new solver step.
 RigidBody = {}
 
 --- @param a RigidBody
@@ -4688,6 +8160,34 @@ function RigidBody:AddForce(force) end
 --- @return nil
 function RigidBody:AddTorque(torque) end
 
+--[[
+Applies a force (Newtons, world) at a world-space point in meters for one fixed update of physics, like AddForce: pushes the body and, when the point is not in line with the centre of mass, turns it too (a thruster on one side). A force smaller than a thousandth of the body's mass in Newtons is ignored.
+
+[View Documentation](https://docs.atomontage.com/api/RigidBody#nil-AddForceAtPoint-Vec3-atPointM-Vec3-force)
+]]
+--- @param atPointM Vec3
+--- @param force Vec3
+--- @return nil
+function RigidBody:AddForceAtPoint(atPointM, force) end
+
+--[[
+Adds to the body's velocity at once, in meters per second, ignoring mass (world). The same as rb.velocity = rb.velocity + v, and it wakes the body.
+
+[View Documentation](https://docs.atomontage.com/api/RigidBody#nil-AddVelocity-Vec3-velocity)
+]]
+--- @param velocity Vec3
+--- @return nil
+function RigidBody:AddVelocity(velocity) end
+
+--[[
+Adds to the body's angular velocity at once, in degrees per second, ignoring inertia. About the body's own axes and in the same sense as angularVelocity. NaN or infinity raises an error.
+
+[View Documentation](https://docs.atomontage.com/api/RigidBody#nil-AddAngularVelocity-Vec3-angularVelocity)
+]]
+--- @param angularVelocity Vec3
+--- @return nil
+function RigidBody:AddAngularVelocity(angularVelocity) end
+
 --- @param acceleration Vec3
 --- @return nil
 function RigidBody:AddAcceleration(acceleration) end
@@ -4701,6 +8201,24 @@ function RigidBody:AddAngularAcceleration(acceleration) end
 function RigidBody:GetCollisions(eventType) end
 
 --[[
+Server. The contacts this body had in the last update of the physics solver, for debug drawing and for looking at what holds or pushes a body: an array of { point : Vec3 (on the body, world, meters), normal : Vec3 (unit, out of the body into what it touches), depth : number (overlap in meters when the update began; negative = a gap: found ahead, not touching yet), impulse : number (N s the contact pushed with over the update; 0 = it did not push; times 60 is roughly the force in N), friction : Vec3 (N s on the body, world, of the update's last sim step), kind : 'plane' | 'surface' | 'sphere' | 'body' (flat terrain given as a plane, terrain that is not flat at its real surface, terrain as the sphere of a voxel, another rigid body) }. Empty for a body that is asleep or anchored, and with the old step (Phys/Sim/Solver 0).
+
+[View Documentation](https://docs.atomontage.com/api/RigidBody#table-GetContacts)
+]]
+--- @return table[]
+function RigidBody:GetContacts() end
+
+--[[
+Server. Returns the collision representation the physics engine tests for this body, for debug drawing: an array of { type = 'sphere' | 'capsule', a : Vec3, b : Vec3, radius : number, level : integer, terminal : boolean } in meters. A capsule runs from a to b; a sphere has a == b. level is the depth in the collision hierarchy, negative for the bounding volume above it. terminalOnly (default true) returns only the leaf primitives, which are the ones that decide a contact. worldSpace (default false) returns world positions instead of positions relative to the object's transform. Empty until the body has been set up by the simulation.
+
+[View Documentation](https://docs.atomontage.com/api/RigidBody#table-GetCollisionPrimitives-boolean-terminalOnly-boolean-worldSpace)
+]]
+--- @param terminalOnly boolean?
+--- @param worldSpace boolean?
+--- @return table[]
+function RigidBody:GetCollisionPrimitives(terminalOnly, worldSpace) end
+
+--[[
 `Client`
 `Server`
 
@@ -4708,6 +8226,9 @@ function RigidBody:GetCollisions(eventType) end
 ]]
 --- @class Scene
 --- @field simulationPaused boolean
+--- @field smoothing string The montage's default for smooth voxels: 'default' (nothing set: every client's own settings decide), 'off' or 'on'. Every voxel object whose VoxelData.smoothing is 'default' follows it. Set it on the server, usually in a script's Start: it is sent to every client and is not saved with the scene. A client can read it. A client may still switch smooth voxels on or off for all objects in its own settings.
+--- @field smoothingLook table The montage's look of smooth voxels, or nil for none: the same table as VoxelData.smoothingLook (geometry, blendNormals, blendColour, sharpEdges, sharpGrooves, removeSpecks, normalPasses, colourPasses; a value left out takes its default). Used by every object that is smooth and has no look of its own. Set it on the server; sent to every client, not saved.
+--- @field allowSleeping boolean Whether rigid bodies may fall asleep. false keeps every rigid body awake and wakes the sleeping ones (for measuring). Not saved; true at every start.
 --- @field simulationSpeed number
 --- @field gravity number
 Scene = {}
@@ -4835,6 +8356,22 @@ Returns the PointLight components active in the hierarchy as {objectId, pos, col
 --- @return { objectId: string, pos: Vec3, color: Color, intensity: number, radius: number, inner: number, falloff: number, remote: boolean }[]
 function Scene:GetPointLights() end
 
+--[[
+Particle counts in this scene: {systems, remoteSystems, particles, remoteParticles}. remote = copies of the server's Particles components, simulated on this client.
+
+[View Documentation](https://docs.atomontage.com/api/Scene#table-GetParticleStats)
+]]
+--- @return table
+function Scene:GetParticleStats() end
+
+--[[
+The Particles components active in the hierarchy as {objectId, pos, rot, shapes, remote}, world space; shapes = the emit cones in use, {direction (world, unit), spreadAngle, neckRadius, spreadNeck, shape, shapeRadius, shapeSize, shapeThickness, shapeOutward, own}. On a client it includes the server's (remote = true, objectId names the server object).
+
+[View Documentation](https://docs.atomontage.com/api/Scene#table-GetParticleSystems)
+]]
+--- @return table[]
+function Scene:GetParticleSystems() end
+
 --- @return table[]
 function Scene:GetMissingAssetRefs() end
 
@@ -4911,6 +8448,15 @@ function Scene:GetVoxelDB(name) end
 --- @param vd VoxelData
 --- @return nil
 function Scene:ClearNormals(vd) end
+
+--[[
+Low-level engine side of events.voxelsRemoved, which keeps it in sync with its listeners - use that event, not this. interest = {objects = Object[]?, shape = boolean?}: removals from these objects (nil = every object, the object holding the static VoxelData stands for the terrain) are counted and reported with per-material volumes, and with the op shape when asked for; nil = nothing is counted. Server-side (bound on ServerScene).
+
+[View Documentation](https://docs.atomontage.com/api/Scene#nil-SetVoxelRemovalInterest-table-interest)
+]]
+--- @param interest table?
+--- @return nil
+function Scene:SetVoxelRemovalInterest(interest) end
 
 --- @param name string
 --- @return boolean
@@ -5281,10 +8827,137 @@ function ScriptInstance:RPC(funcName, ...) end
 [View Documentation](https://docs.atomontage.com/api/Selectbox)
 ]]
 --- @class Selectbox : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field value integer
 --- @field valueStr string
 --- @field values table
 Selectbox = {}
+
+--- @param properties table
+--- @return Selectbox
+function Selectbox:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Selectbox:WidgetByName(name) end
 
 --[[
 ---
@@ -5294,7 +8967,134 @@ Selectbox = {}
 [View Documentation](https://docs.atomontage.com/api/Separator)
 ]]
 --- @class Separator : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 Separator = {}
+
+--- @param properties table
+--- @return Separator
+function Separator:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Separator:WidgetByName(name) end
 
 --[[
 `Server`
@@ -5313,6 +9113,24 @@ Server = {}
 function Server:GetClients() end
 
 --[[
+Who a connected client is, as the platform verified it when it connected: { verified = boolean, userId = string, displayName = string, isRegistered = boolean (false for an anonymous visitor), role = string (the platform's role on this world: 'owner', 'admin', 'editor', 'player', 'visitor'; '' when the platform sent none), presenceId = string, platform = string, permission = 'View'|'Edit'|'DevDebug', canEdit = boolean }. Use userId, never a name a client sends, to decide who may do what. nil for an unknown client.
+
+[View Documentation](https://docs.atomontage.com/api/Server#table-GetClientIdentity-integer-clientID)
+]]
+--- @param clientID integer
+--- @return table?
+function Server:GetClientIdentity(clientID) end
+
+--[[
+'View', 'Edit' or 'DevDebug': the permission the client holds now. The server never lets a client hold more than its platform role allows (owner, admin and editor may edit; everyone else is View). nil for an unknown client.
+
+[View Documentation](https://docs.atomontage.com/api/Server#string-GetClientPermission-integer-clientID)
+]]
+--- @param clientID integer
+--- @return string?
+function Server:GetClientPermission(clientID) end
+
+--[[
 Server-to-client asset sync state of a client (Dev Tools' Assets Sync window): { helloAnswered = boolean, assets = { {id, path, source, type, size, state, highPrio, position, progress, age}, ... } }. state is 'queued' (position = place in the send queue), 'sending' (progress 0..1), 'sent', 'registered' (the client confirmed registering it) or 'up to date' (offered at connect, the client already had it); age = seconds since a sent asset finished. nil for an unknown client.
 
 [View Documentation](https://docs.atomontage.com/api/Server#table-GetAssetSyncStatus-integer-clientID)
@@ -5320,6 +9138,25 @@ Server-to-client asset sync state of a client (Dev Tools' Assets Sync window): {
 --- @param clientID integer
 --- @return table?
 function Server:GetAssetSyncStatus(clientID) end
+
+--[[
+Marks montage assets (images, sounds...) to reach clients first: at connect they are sent before the rest of the offered assets, and a client already connected gets them ahead of everything queued. Higher priority goes first (default 1), equal ones in the order they were marked; 0 unmarks. A marked asset is always sent at connect, even when nothing references it. Marks are cleared with every Lua reset, so call this from a server script's Start (with the assets from serialized Asset fields).
+
+[View Documentation](https://docs.atomontage.com/api/Server#nil-SetAssetSyncPriority-AssetAsset-assets-integer-priority)
+]]
+--- @param assets Asset|Asset[]
+--- @param priority integer?
+--- @return nil
+function Server:SetAssetSyncPriority(assets, priority) end
+
+--[[
+The asset's sync priority (see SetAssetSyncPriority); 0 = not marked.
+
+[View Documentation](https://docs.atomontage.com/api/Server#integer-GetAssetSyncPriority-Asset-asset)
+]]
+--- @param asset Asset
+--- @return integer
+function Server:GetAssetSyncPriority(asset) end
 
 --- @param clientID integer
 --- @return boolean
@@ -5361,11 +9198,17 @@ Time.appTime of the last skipped Lua reset (0 when none).
 --- @return number
 function Server:GetLuaResetSkippedAt() end
 
+--[[
+Inserts a prefab into the scene. Specify newName to give the inserted prefab a different name, otherwise it will keep the name stored in the prefab asset. setSave specifies whether the inserted prefab object should be set to save or not. parent inserts it under that object instead of the scene root (pass newName and setSave with it; "" keeps the prefab's name): made there, it reaches clients there. Moving an object under another afterwards (Object.parent, Scene:MoveObject) does not replicate to clients.
+
+[View Documentation](https://docs.atomontage.com/api/Server#Object-InsertPrefab-Asset-prefab-string-newName-boolean-setSave-Object-parent)
+]]
 --- @param prefab Asset
 --- @param newName string?
 --- @param setSave boolean?
+--- @param parent Object?
 --- @return Object
-function Server:InsertPrefab(prefab, newName, setSave) end
+function Server:InsertPrefab(prefab, newName, setSave, parent) end
 
 --- @param fromObject Object
 --- @return Asset
@@ -5384,11 +9227,19 @@ function Server:GetInsertPrefabStats() end
 function Server:PreloadVDRsForPrefab(prefab, count) end
 
 --[[
-Saves the whole scene to disk, including voxel geometry.
+Saves the named scene, then refreshes PlayScene without entering it. Reuses the just-saved terrain file in the same synchronous call instead of exporting it twice. Returns false on any save/copy/registration failure; the named scene may already be saved if the snapshot fails. This is not a transaction across files.
 
-[View Documentation](https://docs.atomontage.com/api/Server#nil-SaveScene)
+[View Documentation](https://docs.atomontage.com/api/Server#boolean-SaveSceneAndPlaySnapshot)
 ]]
---- @return nil
+--- @return boolean
+function Server:SaveSceneAndPlaySnapshot() end
+
+--[[
+Returns false if a hierarchy, voxel object, terrain write or asset registration fails; unchanged terrain is a successful skip. Saves the current scene: voxel objects, the terrain and the object hierarchy. The terrain is always written to 'Voxels/Terrain/<sceneName> Terrain.am', named after the scene file being written (InitScene.aeScene -> 'Voxels/Terrain/InitScene Terrain.am'), so a scene and its terrain stay one pair - a scene loaded from a shared terrain asset gets its own copy here on the first save rather than writing back into it. In a play session (current scene = PlayScene.aeScene) the save is redirected into the scene the session was made from, recorded as the play asset's name - hierarchy and terrain both land there, and the play session stays current so play continues; PlayScene.aeScene itself keeps whatever the last SaveToPlayScene wrote.
+
+[View Documentation](https://docs.atomontage.com/api/Server#boolean-SaveScene)
+]]
+--- @return boolean
 function Server:SaveScene() end
 
 --[[
@@ -5398,6 +9249,14 @@ Saves the object hierarchy and scripts only, without voxel geometry (much faster
 ]]
 --- @return nil
 function Server:SaveSceneHierarchy() end
+
+--[[
+Saves the terrain alone, to the same file SaveScene writes it to: 'Voxels/Terrain/<sceneName> Terrain.am' for the current scene file. Skips the write when the terrain has no unsaved changes and that file already holds it. Returns written, plus the file name relative to Voxels/. When it wrote, the hierarchy is saved too, since the static VoxelData is linked to the written file. Errors on failure. Use this for a plain terrain save. VoxelData:SaveAs on the static VoxelData is the export under another name: the next SaveScene writes the terrain again under the scene's name.
+
+[View Documentation](https://docs.atomontage.com/api/Server#boolean-string-SaveTerrain)
+]]
+--- @return boolean, string
+function Server:SaveTerrain() end
 
 --- @return nil
 function Server:AutoSaveScene() end
@@ -5622,6 +9481,7 @@ function ServerObject(idStr, name) end
 --- @class ServerSceneSettings
 --- @field voxelCacheWarningCount integer
 --- @field enableLuaVoxelOpCallstack boolean
+--- @field logVoxelDataResourceFree boolean If true, logs begin, phase and end timing for each unused voxel data resource as it is freed. Off by default.
 --- @field enableVoxelOpBoundsDraw boolean
 --- @field voxelOpBoundsDrawDuration number
 --- @field voxelOpBoundsShowVMask boolean
@@ -5663,6 +9523,125 @@ Shape = {}
 [View Documentation](https://docs.atomontage.com/api/Slider)
 ]]
 --- @class Slider : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field value number|integer|Vec2
 --- @field scalars integer
 --- @field sliderType UISliderType
@@ -5679,6 +9658,14 @@ Shape = {}
 --- @field hoverColor Color
 --- @field showValue boolean
 Slider = {}
+
+--- @param properties table
+--- @return Slider
+function Slider:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Slider:WidgetByName(name) end
 
 --[[
 `Client`
@@ -5703,6 +9690,88 @@ Centered sphere
 --- @param radius number?
 --- @return Sphere
 function Sphere(pos, radius) end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight)
+]]
+--- @class SpotLight
+--- @field active boolean Get/Set whether the component is active
+--- @field activeInHierarchy boolean (readonly) Get whether the component is active in hierarchy
+--- @field object Object (readonly) Get the object this component is attached to
+--- @field obj Object (readonly) Get the object this component is attached to
+--- @field isDestroyed boolean (readonly) Get whether the component is destroyed
+--- @field type string (readonly) Get the type name of the component
+--- @field onePerObject boolean (readonly) Whether this component type is limited to a single instance per object
+--- @field color Color Light color (alpha is ignored). Default white.
+--- @field intensity number Brightness multiplier, >= 0. Default 1.
+--- @field radius number Range in meters at object scale 1 (it scales with the object); no light at and beyond it. Default 10.
+--- @field inner number Distance in meters up to which the light is at full intensity, scaled with the object like radius. Default 0.
+--- @field falloff number Exponent of the fade between inner and radius: (1 - t)^falloff. 1 = linear, 2 = default.
+--- @field angle number Full cone angle in degrees, 1..160; the light shines along the object's forward (-Z). Default 45.
+--- @field innerAngle number Full angle in degrees inside which the light is at full strength, fading to nothing at angle (clamped to angle). Default 30.
+--- @field shadows boolean Walls and objects block this light (one shadow map, a sixth of a shadowed PointLight's cost; shares Dev/PointShadows/Lights' maps with them). Default false.
+--- @field volumetric number How thick the air it shines through is, 0..10: the cone shows as a beam in it (dust, haze, smoke), cut by its shadows into shafts. 0 = off (default), 0.3 = light haze, 1 = a clear beam, 3 = thick smoke. Only the few volumetric lights nearest the view show it (Dev/Volumetric/Lights, default 8).
+SpotLight = {}
+
+--[[
+True if both reference the same instance.
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight#boolean-eq-SpotLight-a-SpotLight-b)
+]]
+--- @param a SpotLight
+--- @param b SpotLight
+--- @return boolean
+function SpotLight:__eq(a, b) end
+
+--[[
+Changes one parameter to value over seconds, from what it is now, with no call per frame: "intensity", "radius", "inner", "falloff", "volumetric", "color" (value is a Color), "angle", "innerAngle". ease = "linear" (default), "in" (slow start), "out" (slow end), "inOut". Reading the parameter on the way gives the value at that moment; setting it directly, or a new Fade of it, ends this one. Runs on Time.time. On the server the steps reach clients at the server's tick rate: fade a light the client made for a smooth result.
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight#nil-Fade-string-param-numberColor-value-number-seconds-string-ease)
+]]
+--- @param param string
+--- @param value number|Color
+--- @param seconds number
+--- @param ease string?
+--- @return nil
+function SpotLight:Fade(param, value, seconds, ease) end
+
+--[[
+Stops the fade of one parameter (or of all) where it is.
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight#nil-StopFade-string-param)
+]]
+--- @param param string?
+--- @return nil
+function SpotLight:StopFade(param) end
+
+--[[
+Whether a fade of that parameter (or any) is still on its way.
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight#boolean-IsFading-string-param)
+]]
+--- @param param string?
+--- @return boolean
+function SpotLight:IsFading(param) end
+
+--[[
+Makes the light flicker by itself, with no script Update: options = { amount = share of the intensity it swings by either way (default 0.25), radius = the same for the radius (default 0.1), speed = 1 for a torch flame, higher is more nervous (default 1), wave = "noise" (a flame, default) or "sine" (an even pulse; speed is then cycles a second), phase = 0..1 where it starts (default: different for each light) }. intensity and radius stay the steady values and can be set or faded meanwhile. Call it again to change something: options not named keep their value. Flicker(false) stops it. Saved with the light, and a server light flickers on each client at its frame rate.
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight#nil-Flicker-tableboolean-options)
+]]
+--- @param options table|boolean?
+--- @return nil
+function SpotLight:Flicker(options) end
+
+--[[
+The flicker's options, or nil when the light does not flicker.
+
+[View Documentation](https://docs.atomontage.com/api/SpotLight#table-GetFlicker)
+]]
+--- @return table?
+function SpotLight:GetFlicker() end
 
 --[[
 `Client`
@@ -5736,8 +9805,21 @@ Texture = {}
 --- @field fixedFPS number (readonly)
 --- @field fixedTime number (readonly)
 --- @field fixedFrame number (readonly)
+--- @field smoothDeltaTime number (readonly) Real delta time snapped to whole display refresh periods while vsynced, so it is exactly 1/60 s at 60 Hz (not scaled nor clamped). deltaTime and appTime are derived from it.
+--- @field refreshRate number (readonly) Display refresh rate (Hz) delta time is snapped to; 0 when not snapping (vsync off, variable refresh rate, headless).
 --- @field fps number (readonly)
+--- @field unixTime number (readonly) Wall-clock time: seconds since 1970-01-01 00:00:00 UTC, milliseconds as the fraction, read fresh on every access. Always UTC; use it for dates and timestamps, never to measure durations: the system clock can jump (the user changes it, NTP corrects it), so time spans come from Time.appTime / realDeltaTime. Each machine reads its own clock: for a time all players must agree on, read it on the server and send it to the clients.
 Time = {}
+
+--[[
+Calendar date of a moment: now by default, or unixTime (seconds since 1970-01-01 UTC, may be fractional); local time unless utc is true. Returns { year, month = 1-12, day = 1-31, hour = 0-23, minute = 0-59, second = 0-59 (whole seconds, the fraction is dropped), weekday = 1 Monday ... 7 Sunday (ISO, not C's 0 = Sunday), yearDay = 1-366, isDst = whether daylight saving time is in effect, utcOffset = seconds east of UTC of the local zone at that moment (0 when utc is true) }. Each machine uses its own clock and time zone: for a date all players must agree on, compute it on the server and send it to the clients.
+
+[View Documentation](https://docs.atomontage.com/api/Time#table-GetDate-number-unixTime-boolean-utc)
+]]
+--- @param unixTime number?
+--- @param utc boolean?
+--- @return table
+function Time:GetDate(unixTime, utc) end
 
 --[[
 ---
@@ -5752,6 +9834,8 @@ Time = {}
 --- @field KeyUp table<string,boolean>
 --- @field alwaysRedraw boolean
 --- @field useFrameBuffers boolean
+--- @field frameBufferMaxPixels integer Window cache: the largest window (in pixels) cached in 'auto' mode; default 4194304. Windows over half the screen are not cached in 'auto' either.
+--- @field frameBufferStableFrames integer Window cache: how many frames a window's content must stay unchanged before 'auto' caches it; default 3.
 --- @field NoValue any (readonly)
 --- @field WidgetTypes table (readonly)
 --- @field PropertyNames table (readonly)
@@ -5882,9 +9966,32 @@ function UI:SelectWidget(widget) end
 --- @return nil
 function UI:FocusWidget(widget) end
 
+--[[
+Returns the widget that has the focus (the one focus there is, see FocusWidget: where key/text input goes; a click moves it, a click on no widget clears it), or nil. Each call returns a new Lua object: == compares two of them, but one is no use as a table key - ask widget.hasFocusWithin instead. A focused widget gets every key (bubbling up its parents' onKeyDownEx), with two exceptions: while the game has the mouse captured (Input:GetRelativeMouseMode()) only an Inputbox still gets keys, and while the app window has no OS focus no key arrives at all (the focus itself is kept). The UI-wide mouse focus is NOT needed for keys and has no Lua getter: losing it (clicking out of the UI, pressing a key with the pointer over the 3D view, the game capturing the mouse) clears this focus, so it reads nil then.
+
+[View Documentation](https://docs.atomontage.com/api/UI#Widget-GetFocusedWidget)
+]]
+--- @return Widget?
+function UI:GetFocusedWidget() end
+
+--[[
+Synthesises a click on a widget and returns whether it landed. button: 1 = left (default, fires onPressEx), 3 = right (fires onRightPressEx), 2 = middle, 4 and 5 = the side buttons (fire onAuxPressEx), as a real click with that button does. Hit-tests the widget's centre where it is drawn (moved by any translate or scale on it and its parents, as a real click sees it) and runs the same focus/press/release path a real mouse click does, so an occluded, hidden, disabled or never-laid-out widget, or one translated out of its parent's area, returns false instead of firing - which is what makes it usable as a test assertion. The press resolves to the deepest widget at that point and bubbles like a real click, so clicking a Button works whether or not it has inner panels. Uses no OS cursor state: it does not move the user's mouse and is not defeated by it.
+
+[View Documentation](https://docs.atomontage.com/api/UI#boolean-ClickWidget-Widget-widget-integer-button)
+]]
+--- @param widget Widget
+--- @param button integer?
+--- @return boolean
+function UI:ClickWidget(widget, button) end
+
+--[[
+Puts the UI pointer on a widget's centre and hovers it, as a mouse resting there does: hover colour, onHover, the tooltip timer, the cursor shape. Returns false, hovering nothing new, when a real pointer could not rest on it: hidden, disabled, never laid out, or covered at its centre. UI:HoveredWidget() then returns the deepest widget there, so walk its parents to find yours. Moves only the UI's pointer: the OS cursor and Input:MousePos stay put, and the next real mouse move over the window takes the hover back. Use it instead of Input:InjectMousePos for UI, whose fractions are of the 3D viewport, not the window.
+
+[View Documentation](https://docs.atomontage.com/api/UI#boolean-HoverWidget-Widget-widget)
+]]
 --- @param widget Widget
 --- @return boolean
-function UI:ClickWidget(widget) end
+function UI:HoverWidget(widget) end
 
 --- @param widget Widget
 --- @param target Widget
@@ -5928,6 +10035,15 @@ function UI:ExternalDragEnd() end
 --- @param type string?
 --- @return nil
 function UI:SetDragLabel(name, type) end
+
+--[[
+Whether the drag that is being started shows the preview plate or picture next to the pointer - call it from an onDragStart handler. Pass false when the source marks the drop itself (a reorder line in a list). Reset to true at the start of every drag.
+
+[View Documentation](https://docs.atomontage.com/api/UI#nil-SetDragPreview-boolean-show)
+]]
+--- @param show boolean
+--- @return nil
+function UI:SetDragPreview(show) end
 
 --- @param name string
 --- @return Window
@@ -6076,6 +10192,7 @@ function UI:IsNoValue(value) end
 --- @field globalInvisibleLocalVisible boolean
 --- @field globalVisibleLocalInvisible boolean
 --- @field globalInvisibleLocalInvisible boolean
+--- @field staticOnly boolean Hit only the static voxels (terrain, buildings), not objects (default false).
 --- @field rayPos Vec3
 --- @field rayDir Vec3
 VVCollision = {}
@@ -6098,6 +10215,16 @@ function VVCollision:RaycastTo(startPos, endPos) end
 --- @param radius number
 --- @return Hit[]
 function VVCollision:CapsuleOverlap(pos1, pos2, radius) end
+
+--[[
+Casts many rays in one call. rays is one Vec3 for all starts, or an array as long as starts. Returns an array as long as starts: the Hit of each ray, or false.
+
+[View Documentation](https://docs.atomontage.com/api/VVCollision#table-RaycastMany-Vec3-starts-Vec3Vec3-rays)
+]]
+--- @param starts Vec3[]
+--- @param rays Vec3[]|Vec3
+--- @return table
+function VVCollision:RaycastMany(starts, rays) end
 
 --[[
 `Client`
@@ -7712,6 +11839,125 @@ function Vec4i:Dot(other) end
 [View Documentation](https://docs.atomontage.com/api/Vectorbox)
 ]]
 --- @class Vectorbox : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field scalars integer
 --- @field integer boolean
 --- @field value Vec2|Vec3|Vec4|Vec2i|Vec3i|Vec4i
@@ -7720,7 +11966,287 @@ function Vec4i:Dot(other) end
 --- @field decimals integer
 --- @field range Range
 --- @field wrap number
+--- @field axisLabels boolean Whether each scalar input shows its axis letter (X, Y, Z, W) in front of the value. Default true. Set false where the values are long and need the room; the letter is also the handle for scrubbing the value by dragging, right mouse drag on the field still scrubs. Not saved with the widget.
 Vectorbox = {}
+
+--- @param properties table
+--- @return Vectorbox
+function Vectorbox:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Vectorbox:WidgetByName(name) end
+
+--[[
+`Client`
+
+[View Documentation](https://docs.atomontage.com/api/Voice)
+]]
+--- @class Voice
+--- @field captureState string (readonly) "off", "starting" (asking for the microphone: a browser shows its permission prompt), "on" or "failed" (see captureError).
+--- @field captureError string (readonly) Why the capture failed (the microphone denied or missing, a sound file that did not decode); empty otherwise.
+--- @field mode string When the captured sound is sent: "voiceActivity" (default: while the input is over vadThreshold, and half a second after), "pushToTalk" (while pushToTalk is true) or "open" (always). Silence is never sent (Opus DTX).
+--- @field pushToTalk boolean In mode "pushToTalk": set it from a key, true while held (reads true while pushToTalkKey is held, too).
+--- @field pushToTalkKey string A key that talks while held in mode "pushToTalk", e.g. "V" (default "": none, scripts set pushToTalk). Checked every frame by the engine, like Input:Key; the Voice Chat window sets it.
+--- @field vadThreshold number In mode "voiceActivity": the input level that starts sending, 0..1 of full scale (default 0.02, about -34 dB). Compare with GetInputLevel.
+--- @field transmit boolean false mutes this client: nothing is sent whatever the mode (default true). The capture and the input level keep running.
+--- @field sending boolean (readonly) Frames go out now: for a "talking" indicator.
+--- @field channel string The channel talked into (default "all"), one the server defined (its Voice:DefineChannel) and lets this client talk into (its Voice:SetChannels). A held SetTalking key takes over while held.
+--- @field talkChannel string (readonly) The channel frames go into now.
+--- @field inputGain number Gain on the captured sound before it is encoded, 0..8 (default 1).
+--- @field bitrate integer Opus bits per second, 6000..64000 (default 24000: wideband speech).
+--- @field framesPerMessage integer 20 ms frames per network message, 1..4 (default 2). Each message has a ~96-byte header: 1 = less delay (20 ms) and about 40 kbps more upload than 2.
+--- @field echoCancellation boolean WebRTC's echo canceller (AEC3) on the microphone: it subtracts the voices played here from what the microphone picks up (speakers instead of headphones), so both sides can talk at once. Default true; false in a browser, whose own echo cancellation already runs (see echoReference). GetStats().processing shows what it does.
+--- @field noiseSuppression boolean WebRTC's noise suppressor and a high-pass filter on the microphone (fans, hum, keyboard hiss). Default true; false in a browser, which suppresses noise itself.
+--- @field systemProcessing boolean Android: the microphone opens as a voice-call input, with the system's own echo cancellation, noise suppression and gain where the device has them (echoCancellation and noiseSuppression still run after it); false gives the plain microphone. Default true; applies from the next StartCapture. Nothing elsewhere.
+--- @field echoSuppression boolean Turns the microphone down while it only carries the echo of the voices played here (speakers instead of headphones), default true: what echoCancellation leaves, and in a browser what its echo cancellation misses. It learns the echo's delay and level by itself; talking over someone still goes out where it is louder than their echo. With no echo to find it does nothing. GetStats().echoSuppressor shows what it found.
+--- @field echoReference boolean In a Chromium browser (Chrome, Edge, Android): the voices play through a local WebRTC connection while the microphone is on, so the browser's echo cancellation hears them (it only cancels WebRTC audio, not the game's WebAudio). Default true; adds ~20-50 ms to the voices there. Nothing elsewhere: Firefox and Safari cancel without it, native apps have echoCancellation. GetStats().echoReference: "off", "starting", "on", "failed" or "unsupported".
+--- @field loopback boolean (readonly) True while SetLoopback is on.
+Voice = {}
+
+--[[
+Starts the microphone: the default one, or a name from GetInputDevices. In a browser it asks the user first (captureState "starting" until they allow it); the browser's echo cancellation, noise suppression and gain control apply. The sound is cut into 20 ms frames, Opus-encoded (48 kHz mono, in-band FEC, silence not sent) and sent to the server while the mode says so; the server forwards it to the other clients (the loudest few at a time, see the server's Voice.maxTalkers).
+
+[View Documentation](https://docs.atomontage.com/api/Voice#boolean-StartCapture-string-device)
+]]
+--- @param device string?
+--- @return boolean
+function Voice:StartCapture(device) end
+
+--[[
+A sound file (ogg, mp3) stands in for the microphone, looped in real time: a test talker. Captures one or the other, like StartCapture.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#boolean-StartCaptureFile-Asset-sound)
+]]
+--- @param sound Asset
+--- @return boolean
+function Voice:StartCaptureFile(sound) end
+
+--[[
+Stops the microphone or the test talker.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#nil-StopCapture)
+]]
+--- @return nil
+function Voice:StopCapture() end
+
+--[[
+The names of the audio inputs (desktop), an array of strings.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#table-GetInputDevices)
+]]
+--- @return table
+function Voice:GetInputDevices() end
+
+--[[
+The input level, 0..1 of full scale: the peak of the latest frames, falling 20 dB a second. For a meter.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#number-GetInputLevel)
+]]
+--- @return number
+function Voice:GetInputLevel() end
+
+--[[
+A push-to-talk key for a channel: while one is held the voice goes out, into the channel of the latest one pressed, whatever the mode. Example: Voice:SetTalking("team", Input:Key("B")) for a team radio next to proximity voice on another key.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#nil-SetTalking-string-channel-boolean-on)
+]]
+--- @param channel string
+--- @param on boolean
+--- @return nil
+function Voice:SetTalking(channel, on) end
+
+--[[
+The channels the server defined: an array of { name, proximity, range }.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#table-GetChannels)
+]]
+--- @return table
+function Voice:GetChannels() end
+
+--[[
+The other clients heard here: an array of { clientId, speaking, channel (of their latest frame), positional (plays at their voice object: a proximity channel, quieter with distance, silent past its range; otherwise on the listener), level (of their latest frame, 0..1), volume, muted, source (their AudioSource, in the "voice" group), received, played, fec, concealed, late, underruns, targetMs (the delay the jitter buffer aims for: it covers jitterMs and spreadMs), jitterMs, spreadMs (how much later than their fastest frame 98% of their messages came over the last 10 s: delay spikes that recur hold the target up, a single one does not), delayMs / delayP95Ms / delayMaxMs (how much later than their fastest frame their frames arrive: the last second's average, the last 5 s' 95th percentile and maximum; the delay queues on the way added), ... }. A client that sent nothing for 30 s drops out.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#table-GetSpeakers)
+]]
+--- @return table
+function Voice:GetSpeakers() end
+
+--[[
+Volume of one client's voice here, 0..8 (default 1). Over 1 their voice is boosted, up to 8x (+18 dB), with a limiter so loud words are turned down instead of clipped. Kept when they leave and come back.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#nil-SetSpeakerVolume-integer-clientId-number-volume)
+]]
+--- @param clientId integer
+--- @param volume number
+--- @return nil
+function Voice:SetSpeakerVolume(clientId, volume) end
+
+--- @param clientId integer
+--- @return number
+function Voice:GetSpeakerVolume(clientId) end
+
+--[[
+Stops hearing one client here (the server still sends it; the server's Voice:Mute stops it for everyone).
+
+[View Documentation](https://docs.atomontage.com/api/Voice#nil-MuteSpeaker-integer-clientId-boolean-on)
+]]
+--- @param clientId integer
+--- @param on boolean
+--- @return nil
+function Voice:MuteSpeaker(clientId, on) end
+
+--- @param clientId integer
+--- @return boolean
+function Voice:IsSpeakerMuted(clientId) end
+
+--[[
+Speaking changes since the last call: an array of { clientId, speaking }. Editor Tools/Events.lua turns them into events.voiceSpeaking(clientId, speaking); use the event rather than polling.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#table-PollEvents)
+]]
+--- @return table
+function Voice:PollEvents() end
+
+--[[
+What this client sends comes back to it as a speaker, through a simulated network: { delay = 0.1, jitter = 0, loss = 0 } (seconds, seconds, 0..1). The speaker plays in the "voice" group on the listener; GetLoopbackSource places it. Hears and measures the whole chain (capture, encode, jitter buffer, loss recovery, decode) on one client, with or without a server.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#nil-SetLoopback-boolean-on-table-network)
+]]
+--- @param on boolean
+--- @param network table?
+--- @return nil
+function Voice:SetLoopback(on, network) end
+
+--[[
+The loopback speaker's sound: set followObject, pos (with relativePos false), volume, minDistance... as on any sound. nil without the loopback.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#AudioSource-GetLoopbackSource)
+]]
+--- @return AudioSource?
+function Voice:GetLoopbackSource() end
+
+--[[
+captureState, connected (the server takes voice from here), sending, frames (captured), packets and bytes (Opus frames sent), messages (network messages sent), silentFrames (not sent), kbps (Opus payload over the last second; the message headers add about 20 kbps at 2 frames a message), encodeMs (the latest frame), inputLostMs (microphone input that never came since the capture started: a browser captures on its main thread, long frames starve it), echoSuppressor = { enabled, found (an echo is there), delayMs, couplingDb (its level against what was played), correlation, frames, suppressed }, echoReference (see the property), processing = { echoCancellation, noiseSuppression, echoRemovedDb (how much the echo canceller takes out), delayMs (the echo's delay it found, -1 = none yet), residualEcho (0..1, the likelihood some is left), processMs (per 10 ms of microphone) }, receivedMessages, malformed. With the server's echo on (its Voice:SetEcho) also echo = { rttMs (send to back here, the last second), rttP95Ms, rttMaxMs, rttMinMs (the last 5 s), samples }. With the loopback also loopback = { the numbers of GetSpeakers, inFlight }.
+
+[View Documentation](https://docs.atomontage.com/api/Voice#table-GetStats)
+]]
+--- @return table
+function Voice:GetStats() end
+
+--[[
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer)
+]]
+--- @class VoiceServer
+--- @field enabled boolean Whether voice goes anywhere (default true). Off: every client's voice is dropped on the server.
+--- @field maxTalkers integer The most talkers a client hears at once, 1..32 (default 4): the loudest, by the level each voice frame carries. Others talking at the same time are not sent to it.
+VoiceServer = {}
+
+--[[
+Adds a channel, or changes one: { proximity = false, range = 25 }. A proximity channel reaches only listeners within range meters of the speaker, between the two clients' voice objects (SetClientObject), and plays at the speaker's object, quieter with distance; the others play on the listener, like a radio. "all" exists from the start (not proximity): every client talks and listens on it until SetChannels says otherwise.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#nil-DefineChannel-string-name-table-options)
+]]
+--- @param name string
+--- @param options table?
+--- @return nil
+function VoiceServer:DefineChannel(name, options) end
+
+--[[
+Removes a channel (not "all") and takes it out of every client's sets.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#nil-RemoveChannel-string-name)
+]]
+--- @param name string
+--- @return nil
+function VoiceServer:RemoveChannel(name) end
+
+--[[
+Every channel: an array of { name, proximity, range }.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#table-GetChannels)
+]]
+--- @return table
+function VoiceServer:GetChannels() end
+
+--[[
+Which channels the client talks into and hears: { talk = { "team1", "near" }, listen = { "team1", "near" } } (default: { talk = { "all" }, listen = { "all" } }). The server refuses frames for a channel not in talk, and never sends a client a channel not in listen: teams cannot hear each other. The client picks the channel it talks into (Voice.channel, Voice:SetTalking).
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#nil-SetChannels-integer-clientId-table-sets)
+]]
+--- @param clientId integer
+--- @param sets table
+--- @return nil
+function VoiceServer:SetChannels(clientId, sets) end
+
+--[[
+{ talk = { names }, listen = { names } }.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#table-GetClientChannels-integer-clientId)
+]]
+--- @param clientId integer
+--- @return table
+function VoiceServer:GetClientChannels(clientId) end
+
+--[[
+Where the client's voice comes from on proximity channels: its avatar (an object the clients see move, e.g. through the character controller's replication). nil: it reaches nobody on proximity channels. Cleared when the object is destroyed.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#nil-SetClientObject-integer-clientId-Object-object)
+]]
+--- @param clientId integer
+--- @param object Object?
+--- @return nil
+function VoiceServer:SetClientObject(clientId, object) end
+
+--- @param clientId integer
+--- @return Object?
+function VoiceServer:GetClientObject(clientId) end
+
+--[[
+A muted client's voice goes to nobody (moderation, a dead player, a spectator). It still hears the others.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#nil-Mute-integer-clientId-boolean-on)
+]]
+--- @param clientId integer
+--- @param on boolean
+--- @return nil
+function VoiceServer:Mute(clientId, on) end
+
+--- @param clientId integer
+--- @return boolean
+function VoiceServer:IsMuted(clientId) end
+
+--[[
+The client's own voice comes back to it through the server, as one more speaker: a microphone test, and the client measures the round trip under the real load (Voice:GetStats().echo on the client).
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#nil-SetEcho-integer-clientId-boolean-on)
+]]
+--- @param clientId integer
+--- @param on boolean
+--- @return nil
+function VoiceServer:SetEcho(clientId, on) end
+
+--- @param clientId integer
+--- @return boolean
+function VoiceServer:GetEcho(clientId) end
+
+--[[
+The clients talking now: an array of { clientId, level (0..1 of full scale), forwarded (heard by someone), channel }.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#table-GetTalkers)
+]]
+--- @return table
+function VoiceServer:GetTalkers() end
+
+--[[
+{ enabled, maxTalkers, malformed (messages dropped as broken), clients = array of { clientId, hello (takes voice), muted, echo, frames (received), forwarded, refused (muted, disabled, or a channel it may not talk into), bulkKbps (while voice flows to the client the scene stream's other traffic is paced so voice does not queue behind it: the rate it holds, 0 = not limited), queueMs (the queueing delay measured on the way to the client) } }.
+
+[View Documentation](https://docs.atomontage.com/api/VoiceServer#table-GetStats)
+]]
+--- @return table
+function VoiceServer:GetStats() end
 
 --[[
 `Client`
@@ -7823,6 +12349,18 @@ Smooth surface normals without changing voxel geometry.
 --- @param target opTarget
 --- @return OpSmoothNormals
 function Vox:SmoothNormals(target) end
+
+--[[
+Rebuild surface normals SHARP from the voxels themselves (3x3x3 kernel), without changing
+voxel geometry. For hard-edged content whose normals are already soft: built before Add was
+sharp by default, sculpted, or pasted. Do not run it over round shapes: every voxel step of a
+curve becomes a facet.
+
+[View Documentation](https://docs.atomontage.com/api/Vox#OpSmoothNormals-SharpNormals-opTarget-target)
+]]
+--- @param target opTarget
+--- @return OpSmoothNormals
+function Vox:SharpNormals(target) end
 
 --[[
 `Server`
@@ -8188,6 +12726,8 @@ The data will only render if the object also has a `VoxelRender` component.
 --- @field outline boolean Draw an outline around this object
 --- @field tintColor Color Render with a tint color
 --- @field lodBias number
+--- @field smoothing string Get or set whether this voxel object is drawn with smooth voxels: 'default' (as the client has smooth voxels set), 'off' (never) or 'on' (always, where the client can afford it); 'default' follows Scene.smoothing first when a script set that. With 'on' the object uses its own 'smoothingLook' when it has one, otherwise Scene.smoothingLook, otherwise the client's values. A client may still switch smooth voxels on or off for all objects. Saved with the scene. Set it on the server: the value is sent to every client, which can read it but not write it. Smoothing changes only how the object is drawn, never its collisions, raycasts or voxel edits.
+--- @field smoothingLook table Get or set this object's own look of smooth voxels, used while 'smoothing' is 'on'; nil (the default) for none. A table with geometry : boolean (the surface itself is smooth: silhouettes and shadows), blendNormals : boolean, blendColour : boolean, sharpEdges : integer 0-4 (an edge stays sharp when both its sides run flat for this many voxels; 0 rounds every edge), sharpGrooves : integer 0-3 (grooves, ridges and plates up to this many voxels wide keep their edges), removeSpecks : integer 0-4, normalPasses and colourPasses : integer 0-64 (how far normals and colours blend: 0 = 2x2 faces, 1 = 3x3, 2 = 5x5, 5 = 7x7). The look is always a whole set: a value the table leaves out takes its default (true, true, true, 2, 1, 2, 2, 1), and reading returns all of them. Saved with the scene. Server-side only.
 --- @field asset Asset
 --- @field assetMissing boolean (readonly)
 --- @field static boolean
@@ -8400,6 +12940,7 @@ See a different example [here](../manual/scripting/examples/Voxel-Edits)
 --- @field copyResource VoxelData
 --- @field colorEnable boolean Add/Paint: true overwrites the color of touched voxels, false keeps it. Voxels created by Add always get the op color.
 --- @field normalEnable boolean Same as colorEnable, for normals. Add with InsertOperation.Full never changes normals.
+--- @field normalSoftness number Add/Remove: how far from an edge of the shape the normals are blended, in voxels of the target. Default 1 = sharp edges (a box is lit as a box). 6.4 is the look before this option existed. Curved surfaces look the same at any value.
 --- @field roughnessEnable boolean
 --- @field metallicityEnable boolean
 --- @field materialEnable boolean
@@ -8420,6 +12961,7 @@ See a different example [here](../manual/scripting/examples/Voxel-Edits)
 --- @field imageColor Asset|AssetLink|Image
 --- @field imageNormal Asset|AssetLink|Image
 --- @field imageUVTm Mat4
+--- @field imageNormalUVScale number Normal-map UV frequency relative to imageUVTm (default 1, positive and finite). Scales about UV 0.5 without changing albedo or normal orientation.
 --- @field imageUVClamp boolean
 --- @field imageTriplanar boolean Triplanar projection — samples the image along world X/Y/Z so it covers every face, with the tiling grid anchored in world space. When false, the image is planar-projected along a single direction.
 --- @field imageNormalOverwrite boolean When true, the image's normal map replaces the surface normal (flattening to bare geometry if the texture has no normal); when false it blends into the existing surface normal.
@@ -8583,6 +13125,7 @@ function VoxelInspectData:GetColors() end
 --- @field isWindow boolean (readonly)
 --- @field isContainer boolean (readonly)
 --- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
 --- @field name string
 --- @field tooltip string
 --- @field tooltipTitle string
@@ -8596,6 +13139,7 @@ function VoxelInspectData:GetColors() end
 --- @field posType string
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
 --- @field overflow string
 --- @field endLine boolean
 --- @field siblingIndex integer
@@ -8611,6 +13155,8 @@ function VoxelInspectData:GetColors() end
 --- @field gap Vec2 Spacing between sibling widgets (x) and between wrapped flow lines (y).
 --- @field translate Vec2
 --- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
 --- @field scaleOrigin Vec2
 --- @field opacity number
 --- @field alignItems string Cross-axis alignment of child widgets: `start`/`center`/`end`/`stretch`.
@@ -8620,6 +13166,7 @@ function VoxelInspectData:GetColors() end
 --- @field bgFrame boolean
 --- @field cursor string
 --- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
 --- @field bgColor Color
 --- @field borderColor Color
 --- @field borderWidth number
@@ -8628,6 +13175,7 @@ function VoxelInspectData:GetColors() end
 --- @field fontBold boolean
 --- @field fontName string
 --- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
 --- @field outlineColor Color
 --- @field outlineWidth number
@@ -8644,6 +13192,7 @@ function VoxelInspectData:GetColors() end
 --- @field layers table Array of stacked text layers, each `{ d=dilate, soft=glow, off=Vec2 shadow offset, color=, colorBottom=, along='y'|'x' }`. When set, the layer stack REPLACES the base fill/outline/shadow.
 --- @field pixelSnap boolean
 --- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
 --- @field intVar integer
 --- @field showNoValue boolean
 --- @field onHoverEx fun(widget:Widget, ...)
@@ -8654,9 +13203,11 @@ function VoxelInspectData:GetColors() end
 --- @field onPressCancelEx fun(widget:Widget, ...)
 --- @field onPressEx fun(widget:Widget, ...)
 --- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
 --- @field onMouseMoveEx fun(widget:Widget, ...)
---- @field onKeyDownEx fun(widget:Widget, key:string)
---- @field onKeyUpEx fun(widget:Widget, key:string)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
 --- @field onValueChangeEx fun(widget:Widget, ...)
 --- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
 --- @field onDragStartEx fun(widget:Widget):any
@@ -8680,6 +13231,8 @@ function VoxelInspectData:GetColors() end
 --- @field onDragOver string
 --- @field onDragLeave string
 --- @field onDragEnd string
+--- @field hoverColor Color Background while the pointer is over the widget. Unset = the widget's theme hover colour (a button's blue), also over a bgColor: bgColor is the resting colour. Never shows on a widget with noInput or while disabled. Slider has its own hoverColor (the thumb's).
+--- @field pressColor Color Background while the widget is held down (and hovered). Unset = the widget's theme press colour; a Silent button and a widget without one (a panel, a label) keep their hover or resting colour.
 Widget = {}
 
 --- @param properties table
@@ -8698,6 +13251,125 @@ function Widget:WidgetByName(name) end
 [View Documentation](https://docs.atomontage.com/api/Window)
 ]]
 --- @class Window : Widget
+--- @field type string (readonly)
+--- @field id integer (readonly)
+--- @field isDestroyed boolean (readonly)
+--- @field parent Widget (readonly)
+--- @field window Window (readonly)
+--- @field children table (readonly)
+--- @field childCount integer (readonly)
+--- @field hasChildren boolean (readonly)
+--- @field next Widget (readonly)
+--- @field prev Widget (readonly)
+--- @field isWindow boolean (readonly)
+--- @field isContainer boolean (readonly)
+--- @field isSelected boolean (readonly)
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string
+--- @field tooltip string
+--- @field tooltipTitle string
+--- @field visible boolean
+--- @field enabled boolean
+--- @field size Vec2
+--- @field sizing string
+--- @field sizingX string
+--- @field sizingY string
+--- @field pos Vec2
+--- @field posType string
+--- @field sizePx Vec2 (readonly)
+--- @field posPx Vec2 (readonly)
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string
+--- @field endLine boolean
+--- @field siblingIndex integer
+--- @field padding Vec2
+--- @field paddingMode string
+--- @field rounding number
+--- @field roundingMode string
+--- @field cornerShape string
+--- @field roundCorners integer
+--- @field glyphFade boolean
+--- @field margin Vec2
+--- @field marginMode string
+--- @field gap Vec2
+--- @field translate Vec2
+--- @field scale Vec2
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2
+--- @field opacity number
+--- @field alignItems string
+--- @field alignSelf string
+--- @field justifyContent string
+--- @field mp Vec2
+--- @field bgFrame boolean
+--- @field cursor string
+--- @field dragHighlight boolean
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color
+--- @field borderColor Color
+--- @field borderWidth number
+--- @field textColor Color
+--- @field fontSize number
+--- @field fontBold boolean
+--- @field fontName string
+--- @field textAlign Vec2
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean
+--- @field outlineColor Color
+--- @field outlineWidth number
+--- @field outline2Color Color
+--- @field outline2Width number
+--- @field effectOutline boolean
+--- @field shadow boolean
+--- @field shadowColor Color
+--- @field shadowOffset Vec2
+--- @field shadowSoftness number
+--- @field weight number
+--- @field fx table
+--- @field fill table
+--- @field layers table
+--- @field pixelSnap boolean
+--- @field ellipsis boolean
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer
+--- @field showNoValue boolean
+--- @field onHoverEx fun(widget:Widget, ...)
+--- @field onHoverEndEx fun(widget:Widget, ...)
+--- @field onFocusEx fun(widget:Widget, ...)
+--- @field onFocusEndEx fun(widget:Widget, ...)
+--- @field onPressStartEx fun(widget:Widget, ...)
+--- @field onPressCancelEx fun(widget:Widget, ...)
+--- @field onPressEx fun(widget:Widget, ...)
+--- @field onRightPressEx fun(widget:Widget, ...)
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...)
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...)
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any)
+--- @field onDragStartEx fun(widget:Widget):any
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragLeaveEx fun(widget:Widget)
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean?
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table)
+--- @field onPress string
+--- @field onPressStart string
+--- @field onPressCancel string
+--- @field onMouseMove string
+--- @field onHover string
+--- @field onHoverEnd string
+--- @field onFocus string
+--- @field onFocusEnd string
+--- @field onKeyDown string
+--- @field onKeyUp string
+--- @field onValueChange string
+--- @field onValueCommit string
+--- @field onDragStart string
+--- @field onDragOver string
+--- @field onDragLeave string
+--- @field onDragEnd string
 --- @field luaFile Asset
 --- @field header boolean
 --- @field text string
@@ -8705,6 +13377,7 @@ function Widget:WidgetByName(name) end
 --- @field scroll boolean
 --- @field scrollX boolean
 --- @field scrollY boolean
+--- @field scrollGutter string Whether the vertical scrollbar's width stays reserved while nothing overflows (CSS scrollbar-gutter). 'Auto' (default): the bar takes its width only while the content overflows, so content that grows past the bottom narrows every '%'-wide child by the bar's width. 'Stable': the width is always reserved - the bar appears in it on overflow, otherwise it shows the window's own background - so the content width never changes. Use 'Stable' where the content's height changes while it is shown (pages switched in one pane, lists filled in later). Takes effect with scrollY. 'auto' / 'stable' accepted too; any other value is an error.
 --- @field stayOnBottom boolean
 --- @field stayOnTop boolean
 --- @field relativeTo string
@@ -8712,9 +13385,19 @@ function Widget:WidgetByName(name) end
 --- @field noInput boolean
 --- @field borders string
 --- @field enableShadow boolean
+--- @field frameBufferActive boolean (readonly) True while this window is being shown from its window cache (see frameBuffer) instead of drawn directly.
+--- @field frameBuffer string With UI.useFrameBuffers on, how this window (top-level or sub-window) uses the window cache: 'auto' (default) draws it into a texture of its own once its content has stopped changing and from then on shows that texture as one quad, unless the window is larger than UI.frameBufferMaxPixels or half the screen; 'on' caches it at once and at any size; 'off' never caches it. Set 'off' on a window that shows a texture whose picture changes on its own (a camera view), which the cache cannot see. A window with a widget blendMode or a time-animated text effect is never cached, nor is a sub-window that is transformed, faded or inside a rounded window. A hidden window gives its texture back.
 --- @field allowOffscreen boolean
 --- @field obj table (readonly)
 Window = {}
+
+--- @param properties table
+--- @return Window
+function Window:Set(properties) end
+
+--- @param name string
+--- @return Widget
+function Window:WidgetByName(name) end
 
 --- @return nil
 function Window:Close() end
@@ -8784,6 +13467,31 @@ New clients connecting receive all current values in the networked table
 --- @param allowPrediction boolean?
 --- @return table
 function util:makeNetworkedTable(script, tab, allowPrediction) end
+
+--[[
+true on the agent's test client itself
+
+[View Documentation](https://docs.atomontage.com/api/util#nil-isSelfAgentTestClient)
+]]
+--- @return nil
+function util:isSelfAgentTestClient() end
+
+--[[
+true when client `id` is the agent's test client (known once it has joined Chat)
+
+[View Documentation](https://docs.atomontage.com/api/util#nil-isAgentTestClient-any-id)
+]]
+--- @param id any
+--- @return nil
+function util:isAgentTestClient(id) end
+
+--[[
+The player's field of view (vertical degrees): Settings/FovY, else the default.
+
+[View Documentation](https://docs.atomontage.com/api/util#nil-userFovY)
+]]
+--- @return nil
+function util:userFovY() end
 
 --[[
 Resolve a brush image ASSET by its name ("color_9", "normal_9", "graybox_dark"). Assets and
@@ -8994,6 +13702,17 @@ See baseStateView for the view/below10m semantics.
 ]]
 --- @return string
 function util:baseState() end
+
+--[[
+The object holding the static (terrain) VoxelData, "Voxel Scene Static", or nil when the scene has
+none. The server takes it from Voxel Scene, which creates it. A client (Voxel Scene does not run
+there), or a script attaching before Voxel Scene, finds it under the root "Voxel Scene" object and
+keeps it until it is destroyed.
+
+[View Documentation](https://docs.atomontage.com/api/util#nil-getStaticObject)
+]]
+--- @return nil
+function util:getStaticObject() end
 
 --[[
 
@@ -9223,6 +13942,7 @@ RendererStateFlags = {
 	PBR = 16,
 	IBL = 32,
 	RASibGrouping = 128,
+	PointShadows = 256,
 }
 
 --[[
@@ -9397,5 +14117,9 @@ WidgetEvent = {
 	OnPressStart = 5,
 	OnMouseMove = 8,
 	OnValueChange = 11,
+	OnButtonPress = 19,
+	OnSwitchChange = 20,
+	OnMouseWheel = 21,
+	OnAuxPress = 22,
 }
 

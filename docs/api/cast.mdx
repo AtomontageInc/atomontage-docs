@@ -24,3 +24,12 @@ Caching only helps significantly when the filter is stable — calling Ignore()/
 the internal cache, so re-adding the same ignore list every frame saves only the table alloc.
 For hot loops (100+ casts/frame), prefer native Collision:Raycast() directly (~25% faster).
 
+### RaycastMany Rays(Vec3[] starts, Vec3[]|Vec3 rays) {#RaycastMany-Rays-Vec3-starts-Vec3Vec3-rays}
+Cast many rays in one call: the filter is worked out once and Lua is left once, which is what makes
+it cheaper than a loop of Cast:Ray (measure before relying on it for a handful of rays).
+`rays` is one Vec3 for all starts, or an array as long as `starts`.
+Run() returns an array as long as `starts`: the nearest Hit of each ray, or false where it hit nothing
+(a ray of zero length hits nothing). Ignore/Force/tags and, on the server, WithColor/WithNormal/
+WithMaterial work as on Cast:Ray and apply to every ray. Keep the returned object and replace its
+`starts`/`rays` to cast again without building the filter anew.
+

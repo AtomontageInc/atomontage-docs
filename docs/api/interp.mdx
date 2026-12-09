@@ -22,6 +22,12 @@ Adds a key at time pnt.x with value pnt.y. The time must be strictly between 0 a
 ### boolean RemoveKey(integer index) {#boolean-RemoveKey-integer-index}
 Removes the key with the given 1-based index. Returns false when the index is invalid or points to the first or last key, those cannot be removed.
 
+### boolean SetValue(integer index, number value) {#boolean-SetValue-integer-index-number-value}
+Sets the value of the key with the given 1-based index, the first and last key included (a curve that starts or ends somewhere else, such as a fade-in from 0); their times stay 0 and 1. The value is clamped to 0..1. Returns false for an invalid index.
+
+### nil Smooth() {#nil-Smooth}
+Gives every key a smooth tangent from its neighbours. Keys are flat otherwise (AddKey adds them so), which eases the curve in and out at each key. It never overshoots: between two keys the curve only rises or only falls (flat at a peak or a dip), so it stays within its keys' values. Call it after placing the keys; keys added later are flat again.
+
 ### number GetValue(number time) {#number-GetValue-number-time}
 Returns the interpolated value of the curve at the given time 0..1.
 

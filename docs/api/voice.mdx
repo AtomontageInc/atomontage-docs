@@ -1,0 +1,113 @@
+---
+title: Voice
+id: Voice
+---
+`Client`
+
+## Methods
+
+### boolean StartCapture(string? device) {#boolean-StartCapture-string-device}
+Starts the microphone: the default one, or a name from GetInputDevices. In a browser it asks the user first (captureState "starting" until they allow it); the browser's echo cancellation, noise suppression and gain control apply. The sound is cut into 20 ms frames, Opus-encoded (48 kHz mono, in-band FEC, silence not sent) and sent to the server while the mode says so; the server forwards it to the other clients (the loudest few at a time, see the server's Voice.maxTalkers).
+
+### boolean StartCaptureFile(Asset sound) {#boolean-StartCaptureFile-Asset-sound}
+A sound file (ogg, mp3) stands in for the microphone, looped in real time: a test talker. Captures one or the other, like StartCapture.
+
+### nil StopCapture() {#nil-StopCapture}
+Stops the microphone or the test talker.
+
+### table GetInputDevices() {#table-GetInputDevices}
+The names of the audio inputs (desktop), an array of strings.
+
+### number GetInputLevel() {#number-GetInputLevel}
+The input level, 0..1 of full scale: the peak of the latest frames, falling 20 dB a second. For a meter.
+
+### nil SetTalking(string channel, boolean on) {#nil-SetTalking-string-channel-boolean-on}
+A push-to-talk key for a channel: while one is held the voice goes out, into the channel of the latest one pressed, whatever the mode. Example: Voice:SetTalking("team", Input:Key("B")) for a team radio next to proximity voice on another key.
+
+### table GetChannels() {#table-GetChannels}
+The channels the server defined: an array of &#123; name, proximity, range &#125;.
+
+### table GetSpeakers() {#table-GetSpeakers}
+The other clients heard here: an array of &#123; clientId, speaking, channel (of their latest frame), positional (plays at their voice object: a proximity channel, quieter with distance, silent past its range; otherwise on the listener), level (of their latest frame, 0..1), volume, muted, source (their AudioSource, in the "voice" group), received, played, fec, concealed, late, underruns, targetMs (the delay the jitter buffer aims for: it covers jitterMs and spreadMs), jitterMs, spreadMs (how much later than their fastest frame 98% of their messages came over the last 10 s: delay spikes that recur hold the target up, a single one does not), delayMs / delayP95Ms / delayMaxMs (how much later than their fastest frame their frames arrive: the last second's average, the last 5 s' 95th percentile and maximum; the delay queues on the way added), ... &#125;. A client that sent nothing for 30 s drops out.
+
+### nil SetSpeakerVolume(integer clientId, number volume) {#nil-SetSpeakerVolume-integer-clientId-number-volume}
+Volume of one client's voice here, 0..8 (default 1). Over 1 their voice is boosted, up to 8x (+18 dB), with a limiter so loud words are turned down instead of clipped. Kept when they leave and come back.
+
+### number GetSpeakerVolume(integer clientId) {#number-GetSpeakerVolume-integer-clientId}
+
+### nil MuteSpeaker(integer clientId, boolean on) {#nil-MuteSpeaker-integer-clientId-boolean-on}
+Stops hearing one client here (the server still sends it; the server's Voice:Mute stops it for everyone).
+
+### boolean IsSpeakerMuted(integer clientId) {#boolean-IsSpeakerMuted-integer-clientId}
+
+### table PollEvents() {#table-PollEvents}
+Speaking changes since the last call: an array of &#123; clientId, speaking &#125;. Editor Tools/Events.lua turns them into events.voiceSpeaking(clientId, speaking); use the event rather than polling.
+
+### nil SetLoopback(boolean on, table? network) {#nil-SetLoopback-boolean-on-table-network}
+What this client sends comes back to it as a speaker, through a simulated network: &#123; delay = 0.1, jitter = 0, loss = 0 &#125; (seconds, seconds, 0..1). The speaker plays in the "voice" group on the listener; GetLoopbackSource places it. Hears and measures the whole chain (capture, encode, jitter buffer, loss recovery, decode) on one client, with or without a server.
+
+### AudioSource? GetLoopbackSource() {#AudioSource-GetLoopbackSource}
+The loopback speaker's sound: set followObject, pos (with relativePos false), volume, minDistance... as on any sound. nil without the loopback.
+
+### table GetStats() {#table-GetStats}
+captureState, connected (the server takes voice from here), sending, frames (captured), packets and bytes (Opus frames sent), messages (network messages sent), silentFrames (not sent), kbps (Opus payload over the last second; the message headers add about 20 kbps at 2 frames a message), encodeMs (the latest frame), inputLostMs (microphone input that never came since the capture started: a browser captures on its main thread, long frames starve it), echoSuppressor = &#123; enabled, found (an echo is there), delayMs, couplingDb (its level against what was played), correlation, frames, suppressed &#125;, echoReference (see the property), processing = &#123; echoCancellation, noiseSuppression, echoRemovedDb (how much the echo canceller takes out), delayMs (the echo's delay it found, -1 = none yet), residualEcho (0..1, the likelihood some is left), processMs (per 10 ms of microphone) &#125;, receivedMessages, malformed. With the server's echo on (its Voice:SetEcho) also echo = &#123; rttMs (send to back here, the last second), rttP95Ms, rttMaxMs, rttMinMs (the last 5 s), samples &#125;. With the loopback also loopback = &#123; the numbers of GetSpeakers, inFlight &#125;.
+
+## Properties
+
+### string captureState {#string-captureState}
+"off", "starting" (asking for the microphone: a browser shows its permission prompt), "on" or "failed" (see captureError).
+
+### string captureError {#string-captureError}
+Why the capture failed (the microphone denied or missing, a sound file that did not decode); empty otherwise.
+
+### string mode {#string-mode}
+When the captured sound is sent: "voiceActivity" (default: while the input is over vadThreshold, and half a second after), "pushToTalk" (while pushToTalk is true) or "open" (always). Silence is never sent (Opus DTX).
+
+### boolean pushToTalk {#boolean-pushToTalk}
+In mode "pushToTalk": set it from a key, true while held (reads true while pushToTalkKey is held, too).
+
+### string pushToTalkKey {#string-pushToTalkKey}
+A key that talks while held in mode "pushToTalk", e.g. "V" (default "": none, scripts set pushToTalk). Checked every frame by the engine, like Input:Key; the Voice Chat window sets it.
+
+### number vadThreshold {#number-vadThreshold}
+In mode "voiceActivity": the input level that starts sending, 0..1 of full scale (default 0.02, about -34 dB). Compare with GetInputLevel.
+
+### boolean transmit {#boolean-transmit}
+false mutes this client: nothing is sent whatever the mode (default true). The capture and the input level keep running.
+
+### boolean sending {#boolean-sending}
+Frames go out now: for a "talking" indicator.
+
+### string channel {#string-channel}
+The channel talked into (default "all"), one the server defined (its Voice:DefineChannel) and lets this client talk into (its Voice:SetChannels). A held SetTalking key takes over while held.
+
+### string talkChannel {#string-talkChannel}
+The channel frames go into now.
+
+### number inputGain {#number-inputGain}
+Gain on the captured sound before it is encoded, 0..8 (default 1).
+
+### integer bitrate {#integer-bitrate}
+Opus bits per second, 6000..64000 (default 24000: wideband speech).
+
+### integer framesPerMessage {#integer-framesPerMessage}
+20 ms frames per network message, 1..4 (default 2). Each message has a ~96-byte header: 1 = less delay (20 ms) and about 40 kbps more upload than 2.
+
+### boolean echoCancellation {#boolean-echoCancellation}
+WebRTC's echo canceller (AEC3) on the microphone: it subtracts the voices played here from what the microphone picks up (speakers instead of headphones), so both sides can talk at once. Default true; false in a browser, whose own echo cancellation already runs (see echoReference). GetStats().processing shows what it does.
+
+### boolean noiseSuppression {#boolean-noiseSuppression}
+WebRTC's noise suppressor and a high-pass filter on the microphone (fans, hum, keyboard hiss). Default true; false in a browser, which suppresses noise itself.
+
+### boolean systemProcessing {#boolean-systemProcessing}
+Android: the microphone opens as a voice-call input, with the system's own echo cancellation, noise suppression and gain where the device has them (echoCancellation and noiseSuppression still run after it); false gives the plain microphone. Default true; applies from the next StartCapture. Nothing elsewhere.
+
+### boolean echoSuppression {#boolean-echoSuppression}
+Turns the microphone down while it only carries the echo of the voices played here (speakers instead of headphones), default true: what echoCancellation leaves, and in a browser what its echo cancellation misses. It learns the echo's delay and level by itself; talking over someone still goes out where it is louder than their echo. With no echo to find it does nothing. GetStats().echoSuppressor shows what it found.
+
+### boolean echoReference {#boolean-echoReference}
+In a Chromium browser (Chrome, Edge, Android): the voices play through a local WebRTC connection while the microphone is on, so the browser's echo cancellation hears them (it only cancels WebRTC audio, not the game's WebAudio). Default true; adds ~20-50 ms to the voices there. Nothing elsewhere: Firefox and Safari cancel without it, native apps have echoCancellation. GetStats().echoReference: "off", "starting", "on", "failed" or "unsupported".
+
+### boolean loopback {#boolean-loopback}
+True while SetLoopback is on.
+

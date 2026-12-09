@@ -1,0 +1,26 @@
+---
+title: ParticleEmitter
+id: ParticleEmitter
+---
+`Client`
+`Server`
+
+## Methods
+
+### nil Restart() {#nil-Restart}
+Resets the emitter's timers to the start of the effect.
+
+## Properties
+
+### string type {#string-type}
+Emitter type name, as passed to Particles:AddEmitter ("Time", "Burst").
+
+### boolean active {#boolean-active}
+Whether the emitter emits. Default true.
+
+### boolean ownParams {#boolean-ownParams}
+Emit with this emitter's own params instead of the Particles component's shared params. Default false.
+
+### ParticleEmitterParams params {#ParticleEmitterParams-params}
+This emitter's own emit parameters, edited in place. Used only while ownParams is true; kept while it is false.
+

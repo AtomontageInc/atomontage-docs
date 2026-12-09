@@ -11,3 +11,9 @@ The voxel **add** operation, returned by [`Vox:Add(target)`](./vox.mdx#OpAdd-Add
 
 ### OpAdd Material(materialName|'none'|nil mat) {#OpAdd-Material-materialNamenonenil-mat}
 
+### OpAdd SoftEdges(number? voxels) {#OpAdd-SoftEdges-number-voxels}
+Shade the shape's edges soft instead of sharp. By default an added shape is lit with crisp
+edges: normals are blended only within one voxel of an edge. Call this for things that should
+read as rounded or worn (a cushion, an eased table edge, a boulder made of boxes).
+Curved surfaces (spheres, capsules, cylinder sides) look the same either way.
+

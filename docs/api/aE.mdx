@@ -17,6 +17,9 @@ id: AE
 
 ### boolean IsStudioApp() {#boolean-IsStudioApp}
 
+### boolean IsStandaloneApp() {#boolean-IsStandaloneApp}
+Returns true in the standalone desktop app (launched without options, --standalone or a --standalone-* dev flavour): the client that connects to its own local server, and that server. False for a browser client or a client connecting to a remote server.
+
 ### boolean OnServer() {#boolean-OnServer}
 
 ### boolean OnClient() {#boolean-OnClient}
@@ -28,6 +31,9 @@ Garbage-collector mode of the Lua state this call runs in (the server's on the s
 
 ### nil SetLuaGCMode(string mode) {#nil-SetLuaGCMode-string-mode}
 Switches the garbage collector of the calling Lua state to 'generational' or 'incremental', each with Lua 5.4's default tuning. The choice is kept by the engine for the rest of the process, so it survives Server:LuaReset() and script reloads. Generational is the default because script garbage is short-lived and the incremental collector paid for it with steps inside whichever script allocated: on the Jazz world server all script Updates summed to 16.2 ms/frame incremental vs 3.4 ms/frame generational. Errors on any other mode name.
+
+### table GetLuaGCProfile(boolean? reset) {#table-GetLuaGCProfile-boolean-reset}
+Where the young (minor) collections of the calling Lua state spent their time since the last reset: 'collections', 'freed' and 'kept' (objects swept), 'remarkedOld', 'finalizers' (__gc calls) and 'phases', an array of &#123; name, ms, work, tables, userdata, luaClosures, cClosures, protos, threads &#125; with the summed time and the objects traversed per phase. Pass true to reset after reading. A diagnostic for engine work on garbage collection cost.
 
 ### number GetDisplayScale() {#number-GetDisplayScale}
 
@@ -58,6 +64,21 @@ Reads an engine profiler timer's last-frame value in **seconds** (multiply by `1
 ### table GetLogTimers(string namePrefix) {#table-GetLogTimers-string-namePrefix}
 Lists all engine profiler timer **names** under a prefix — use it to discover what's measurable, then call [`GetLogTime`](#number-GetLogTime-string-name) on each. `AE:GetLogTimers("")` returns everything; `AE:GetLogTimers("NEW/")` filters by prefix. Common prefixes: `SUF/` (server update-frame labels shown in the Profiling window, with `SUF/Frame` as the total frame timer) and `NEW/` (independent C++ subsystem probes that may overlap `SUF/`).
 
+### table GetScopeTimerStats(string namePrefix) {#table-GetScopeTimerStats-string-namePrefix}
+Per-frame statistics of the engine's timed scopes (AE_LOG_TIME_SCOPE) whose names start with the given prefix, summed over all threads, over the last 300 frames; frames a scope did not run in count as 0. An array of tables with 'name', 'lastMs', 'avgMs', 'p95Ms', 'maxMs', 'avgCalls' (calls per frame) and 'frames' (frames covered).
+
+### table GetFrameSpikes(boolean? worst) {#table-GetFrameSpikes-boolean-worst}
+The last frames (up to 20, newest first; with worst = true the 10 longest since the start or ClearFrameSpikes, longest first) that took at least 'AELog/Spike/Factor' (default 2) times the median frame and at least 'AELog/Spike/Min ms' (default 50; both settable with SetLogValue). An array of tables with 'frame', 'ageS' (seconds ago), 'frameMs', 'typicalMs' and 'scopes': the timed scopes (AE_LOG_TIME_SCOPE, Lua scripts as Lua/&lt;script>/&lt;phase>) that spent the most time themselves in the frame, all threads summed, as tables with 'name', 'selfMs' (not counting the scopes nested in it; they are sorted by it), 'ms' (with them), 'calls' and 'maxMs' (longest single call).
+
+### nil ClearFrameSpikes() {#nil-ClearFrameSpikes}
+Forgets the frame spikes GetFrameSpikes returns, the 10 longest included.
+
+### string? StartTrace(number seconds) {#string-StartTrace-number-seconds}
+Records every timed scope (AE_LOG_TIME_SCOPE) of all threads of this process, and its frames, for the given number of seconds, then writes them as a Chrome trace to the returned path in the userData Traces folder (open it in https://ui.perfetto.dev). Returns nil while a recording is already running.
+
+### boolean IsTraceRecording() {#boolean-IsTraceRecording}
+True while a StartTrace recording runs.
+
 ### number GetLogValue(string name, number? defaultVal) {#number-GetLogValue-string-name-number-defaultVal}
 
 ### nil SetLogValue(string name, number value) {#nil-SetLogValue-string-name-number-value}
@@ -79,6 +100,12 @@ Returns the string log value with the given name (multi-line summaries such as R
 
 ### string error SaveScriptMetadata(Asset|AssetLink asset, VarTable table, integer version) {#string-error-SaveScriptMetadata-AssetAssetLink-asset-VarTable-table-integer-version}
 
+### string text, string stamp, boolean editable, string error ReadScriptSource(Asset|AssetLink asset) {#string-text-string-stamp-boolean-editable-string-error-ReadScriptSource-AssetAssetLink-asset}
+The Lua file's text as it is on disk on this side, a stamp of that content (pass it to SaveScriptSource), whether SaveScriptSource can write it (server only, writable asset source), and an error (empty on success). Errors when asset is not a LuaFile asset.
+
+### string error, string stamp SaveScriptSource(Asset|AssetLink asset, string text, string stamp) {#string-error-string-stamp-SaveScriptSource-AssetAssetLink-asset-string-text-string-stamp}
+Server: writes the Lua file's text; the script hot-reloads as for any edit on disk. Refuses when the file's content no longer matches stamp (from ReadScriptSource or the last save) and returns the current stamp, so saving again with it overwrites; an empty stamp always overwrites. Called from a UI window RPC, the sending client must hold Edit permission. Returns an empty error and the new stamp on success.
+
 ### string AssetPathInMontage(Asset|AssetLink asset) {#string-AssetPathInMontage-AssetAssetLink-asset}
 
 ### Asset GetBuiltinMaterial(string name) {#Asset-GetBuiltinMaterial-string-name}
@@ -87,6 +114,9 @@ Returns the string log value with the given name (multi-line summaries such as R
 
 ### Asset MakeTextureForImage(Asset|AssetLink image) {#Asset-MakeTextureForImage-AssetAssetLink-image}
 
+### Asset? ReencodeImage(Asset|AssetLink image, table? opts) {#Asset-ReencodeImage-AssetAssetLink-image-table-opts}
+Writes a smaller copy of an Image asset NEXT TO it - '&lt;image name>.jpg' or '.webp' in the same folder, a number added when that name is taken - registers it as a new Image asset (its own id) and returns it. The original is left as it is: point its users at the copy, then delete it (Server:DeleteMontageAsset). opts: format 'jpg' (default) or 'webp'; quality 1-100 (default 85 for jpg, 80 for webp; for lossless webp it trades encode time for size); lossless = true (webp only) keeps every pixel exact - for masks and data images; nearLossless = 0-99 (webp only; 100 = off) is the lossless coder with each value nudged slightly first, lower = smaller - for normal maps, where lossy webp bends normals by ~4 deg on average and up to 40 (it halves colour resolution) while nearLossless 60 stays under 3 deg at ~60% of the PNG; maxSize = the longest side in pixels it is shrunk to (0 or absent = keep the size; never enlarges); dropAlpha = true to write a jpg of an image that has transparent pixels anyway (JPEG has no alpha, they come out opaque; webp keeps alpha). Returns nil and logs why when a jpg is asked for an image with transparent pixels and dropAlpha is not set, the image cannot be decoded (a 16-bit or HDR source is first converted to 8 bits), or the copy cannot be written (folder outside every asset source, or not writable). Errors for 'webp' in a browser (WASM) client, which has no WebP encoder: encode on the server. For photos, painted and generated pictures, backgrounds, colour textures and decals: a 1024 px generated PNG of 2 MB comes out at a few hundred KB with no visible loss. Lossy formats are not for normal maps, masks or data images, where the loss shows. Decodes the whole image on the calling thread: call it once per image, not per frame.
+
 ### table GetImageSupport(Asset|AssetLink image) {#table-GetImageSupport-AssetAssetLink-image}
 
 ### Asset CopyAssetToMontage(Asset|AssetLink asset) {#Asset-CopyAssetToMontage-AssetAssetLink-asset}
@@ -94,6 +124,21 @@ Returns the string log value with the given name (multi-line summaries such as R
 ### Asset GetThumbnailForAsset(Asset|AssetLink|string asset) {#Asset-GetThumbnailForAsset-AssetAssetLinkstring-asset}
 
 ### integer GetAssetsChangeCounter() {#integer-GetAssetsChangeCounter}
+
+### boolean CanRefreshAssetSource(string sourceName) {#boolean-CanRefreshAssetSource-string-sourceName}
+True for an asset source backed by cloud storage (S3) - Common Assets on the server - which RefreshAssetSource can re-list. False for local folder sources (the file watcher keeps those current) and for unknown names.
+
+### boolean RefreshAssetSource(string sourceName) {#boolean-RefreshAssetSource-string-sourceName}
+Cloud (S3) asset sources list their bucket folder once at startup; this lists it again in background. When it finishes, files added there since register as assets (their sidecar .zma must be uploaded too), changed ones refresh (their cached payload counts as not downloaded) and removed ones unregister; AE:GetAssetsChangeCounter changes, so listings refresh by themselves. Returns false for a non-cloud source, before the source has its first listing, or while a refresh is already running.
+
+### boolean IsAssetSourceRefreshing(string sourceName) {#boolean-IsAssetSourceRefreshing-string-sourceName}
+True while a RefreshAssetSource of that source is running (listing, then downloading the changed .zma sidecars).
+
+### boolean SetAssetSourceRefreshInterval(string sourceName, number seconds) {#boolean-SetAssetSourceRefreshInterval-string-sourceName-number-seconds}
+Makes a cloud (S3) asset source refresh by itself every this many seconds; 0 turns it off (the default). Kept by the engine across Lua resets. The editor sets it for Common Assets while any client is in edit control and clears it otherwise, so play sessions never list the bucket. Returns false for a non-cloud source.
+
+### number GetAssetSourceRefreshInterval(string sourceName) {#number-GetAssetSourceRefreshInterval-string-sourceName}
+The interval set by SetAssetSourceRefreshInterval, in seconds; 0 when off or for a non-cloud source.
 
 ### integer TypeInt(string typeName) {#integer-TypeInt-string-typeName}
 

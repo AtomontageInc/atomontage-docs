@@ -1,0 +1,60 @@
+---
+title: ParticleEmitterParams
+id: ParticleEmitterParams
+---
+`Client`
+`Server`
+
+## Properties
+
+### Color color1 {#Color-color1}
+Start colour; each particle gets a random blend of color1 and color2. Default white.
+
+### Color color2 {#Color-color2}
+Second start colour, see color1. Default white.
+
+### Range size {#Range-size}
+Start size in meters, random in the range. Default Range(0.1, 0.2).
+
+### Range speed {#Range-speed}
+Start speed in meters per second, random in the range. Default Range(1, 2).
+
+### Range lifetime {#Range-lifetime}
+Seconds a particle lives, random in the range. Default Range(1, 2).
+
+### Vec3 direction {#Vec3-direction}
+Main emit direction in the object's space (turns with the object); any length, zero means up. Default Vec3(0, 1, 0).
+
+### number spreadAngle {#number-spreadAngle}
+Degrees a particle's direction may tilt off direction, 0 to 180: 0 a straight jet, 90 a half sphere, 180 every direction (the default).
+
+### number neckRadius {#number-neckRadius}
+Meters: particles start on a disc this wide facing direction, and the farther from its center one starts the more it tilts, the full spreadAngle at the rim (a nozzle). 0 (default) = all start at the object, directions spread evenly over the cone.
+
+### Range rotation {#Range-rotation}
+Start rotation in degrees, random in the range: billboards turn in the screen plane, cubes around a random axis per particle. Default Range(0, 0).
+
+### string shape {#string-shape}
+Where particles start: 'Cone' (default: at the object, or on the neck disc), 'Sphere' (a ball of shapeRadius), 'Box' (shapeSize, object axes), 'Ring' (a disc of shapeRadius facing direction) or 'Line' (shapeSize.x long, along the object's X axis).
+
+### number shapeRadius {#number-shapeRadius}
+Sphere, Ring: meters. Default 1.
+
+### Vec3 shapeSize {#Vec3-shapeSize}
+Box: its size in meters; Line: x is its length. Default Vec3(1, 1, 1).
+
+### number shapeThickness {#number-shapeThickness}
+Sphere, Ring, Box: 1 (default) = the whole volume / disc, 0 = only the surface / rim, between = a shell.
+
+### boolean shapeOutward {#boolean-shapeOutward}
+Directions out of the shape (the spread around them) instead of along direction: a sphere bursts, a ring spreads out, a box pushes from its faces. Default false.
+
+### number inheritVelocity {#number-inheritVelocity}
+Fraction (0..1) of the object's velocity the emitters' particles start with, so a moving emitter's particles keep up with it. Default 0.
+
+### Range spin {#Range-spin}
+Degrees per second the particles turn, random in the range; negative turns the other way (Range(-180, 180) spins both ways). Default Range(0, 0).
+
+### number spreadNeck {#number-spreadNeck}
+Concentrates the spread toward direction: each particle's tilt is divided by 1 + random(0, spreadNeck). 0 (default) = an even spread over spreadAngle; higher keeps more particles near direction, the full spreadAngle stays reachable.
+

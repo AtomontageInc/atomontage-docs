@@ -54,6 +54,9 @@ True if this widget is a container (Panel/Window).
 ### boolean isSelected {#boolean-isSelected}
 True if this widget is currently selected in the editor.
 
+### boolean hasFocusWithin {#boolean-hasFocusWithin}
+True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+
 ### string name {#string-name}
 Widget name, used for lookup via WidgetByName.
 
@@ -92,6 +95,9 @@ Computed rendered size in screen pixels (post-layout, pixel-snapped). size/sizin
 
 ### Vec2 posPx {#Vec2-posPx}
 Computed ABSOLUTE screen position of the top-left corner in pixels (same space as Client:GetWindowSize and mouse coords). Reflects the last layout pass.
+
+### Rect boundsPx {#Rect-boundsPx}
+Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
 
 ### string overflow {#string-overflow}
 Overflow mode: 'Hidden' (default, children past the row edge are clipped) or 'Wrap' (children flow-wrap to the next line, CSS flex-wrap).
@@ -138,6 +144,12 @@ Paint-time offset applied to this widget and its whole subtree, in LOGICAL units
 ### Vec2 scale {#Vec2-scale}
 Paint-time scale of this widget and its whole subtree, pivoting on scaleOrigin. Does NOT affect layout (see translate). Text is MTSDF so it stays sharp at any scale. Clicks follow the scale. Default (1,1).
 
+### number rotation {#number-rotation}
+Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+
+### Vec2 transformOrigin {#Vec2-transformOrigin}
+Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+
 ### Vec2 scaleOrigin {#Vec2-scaleOrigin}
 Pivot for scale, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
 
@@ -165,6 +177,9 @@ Runtime mouse cursor override: 'auto' (widget default), 'ew-resize', or 'ns-resi
 ### boolean dragHighlight {#boolean-dragHighlight}
 Whether the engine paints its built-in drag-over highlight on this widget (a halo just outside the rect, in the config hover color, as thick as the widget's resolved rounding). Default true. Set false on a drop target that styles its own drop state, so the two do not stack into what looks like a rendering artifact.
 
+### boolean dragPreviewCentered {#boolean-dragPreviewCentered}
+Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+
 ### Color bgColor {#Color-bgColor}
 Background color.
 
@@ -188,6 +203,9 @@ Font face name override.
 
 ### Vec2 textAlign {#Vec2-textAlign}
 Text alignment: x 0=left 0.5=center 1=right, y 0=top 0.5=center 1=bottom.
+
+### number letterSpacing {#number-letterSpacing}
+Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 
 ### boolean outline {#boolean-outline}
 Draw a coloured outline behind this widget's text (one edge-biased MTSDF pass, not shifted copies). Default false.
@@ -237,6 +255,9 @@ Whether this widget's layout is snapped to whole pixels. Default true; set false
 ### boolean ellipsis {#boolean-ellipsis}
 Truncate overflowing single-line text with '...'. Default true; false lets the text overflow freely.
 
+### boolean truncated {#boolean-truncated}
+True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+
 ### integer intVar {#integer-intVar}
 General-purpose integer tag for Lua use.
 
@@ -267,14 +288,20 @@ Lua function called when the widget is clicked. Receives the widget and event-sp
 ### fun(widget:Widget, ...) onRightPressEx {#fun-widgetWidget-onRightPressEx}
 Lua function called when the widget is right-clicked. Receives the widget and event-specific arguments.
 
+### fun(widget:Widget, button:integer, pos:Vec2) onAuxPressEx {#fun-widgetWidget-buttoninteger-posVec2-onAuxPressEx}
+Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+
 ### fun(widget:Widget, ...) onMouseMoveEx {#fun-widgetWidget-onMouseMoveEx}
 Lua function called when the mouse moves over the widget while pressed. Receives the widget and event-specific arguments.
 
-### fun(widget:Widget, key:string) onKeyDownEx {#fun-widgetWidget-keystring-onKeyDownEx}
-Lua function called on key-down while the widget is focused. Receives the widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A").
+### fun(widget:Widget, key:string):boolean? onKeyDownEx {#fun-widgetWidget-keystringboolean-onKeyDownEx}
+Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
 
-### fun(widget:Widget, key:string) onKeyUpEx {#fun-widgetWidget-keystring-onKeyUpEx}
-Lua function called on key-up while the widget is focused. Receives the widget and the key name, spelled as in Input:KeyDown.
+### fun(widget:Widget, key:string):boolean? onKeyUpEx {#fun-widgetWidget-keystringboolean-onKeyUpEx}
+Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+
+### fun(widget:Widget, delta:number, precise:boolean):boolean? onMouseWheelEx {#fun-widgetWidget-deltanumber-precisebooleanboolean-onMouseWheelEx}
+Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
 
 ### fun(widget:Widget, ...) onValueChangeEx {#fun-widgetWidget-onValueChangeEx}
 Lua function called when the widget's value changes via user interaction. Receives the widget and event-specific arguments.

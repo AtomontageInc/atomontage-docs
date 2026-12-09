@@ -7,17 +7,40 @@ id: Material
 
 ## Methods
 
+### Material FromAsset(Asset asset) {#Material-FromAsset-Asset-asset}
+The shared material of a Material asset, the instance the renderer draws with (call as Material.FromAsset(asset)). Raises an error for anything but a Material asset.
+
+### string GetName() {#string-GetName}
+The material's name.
+
+### nil Set(string name, number|boolean|Vec2|Vec3|Vec4|Color|Quat|Mat4|table|Asset? value) {#nil-Set-string-name-numberbooleanVec2Vec3Vec4ColorQuatMat4tableAsset-value}
+Sets a shader uniform of this material. Client-side: only a rendering client draws, a server's materials change nothing on screen. The value is converted on every draw to the type the shader declares (a number feeds float, int, uint and bool uniforms; a Vec/Color/Quat/Mat4 or a table of numbers feeds vectors, matrices and arrays; a texture Asset feeds a sampler). Missing components read 0, extra ones are dropped. Applies from the next frame, survives shader hot reloads and Lua resets, and is not saved or replicated. nil resets the name.
+
+### any Get(string name) {#any-Get-string-name}
+The value this material feeds for the uniform, without the engine's own: set from Lua, else saved in the .aeMaterial, else a shader global (Client:SetShaderGlobal); nil when none.
+
+### nil Reset(string? name) {#nil-Reset-string-name}
+Drops the value set from Lua for the name (all of them without a name), back to the saved value.
+
+### table GetParams() {#table-GetParams}
+The uniforms of the shaders this material drew with in its last frames, as an array of &#123; name, type ('float', 'vec4', 'mat4', 'sampler'...), array, declared, source, value &#125;. source is 'engine' (fed by the engine, value nil), 'lua', 'material' (saved in the .aeMaterial), 'global' or 'unset' (nothing feeds it, it reads 0; see Client:GetShaderErrors). Values set for names no shader declares follow with declared = false. Empty until the material has drawn.
+
+### integer GetLastDrawnFrame() {#integer-GetLastDrawnFrame}
+Frame number of the material's last draw, 0 if it never drew.
+
 ### boolean HasProperty(string name) {#boolean-HasProperty-string-name}
 
 ### Vec3 GetPropertyVec3(string name) {#Vec3-GetPropertyVec3-string-name}
 
-### nil SetPropertyVec3(string name, Vec3 vec) {#nil-SetPropertyVec3-string-name-Vec3-vec}
-
 ### Vec4 GetPropertyVec4(string name) {#Vec4-GetPropertyVec4-string-name}
+
+### nil SetPropertyVec3(string name, Vec3 vec) {#nil-SetPropertyVec3-string-name-Vec3-vec}
 
 ### nil SetPropertyVec4(string name, Vec4 vec) {#nil-SetPropertyVec4-string-name-Vec4-vec}
 
-### nil SetProperty(string name, Vec3|Vec4 vec) {#nil-SetProperty-string-name-Vec3Vec4-vec}
+### nil SetProperty(string name, any value) {#nil-SetProperty-string-name-any-value}
+Older form of Set.
+
 Feeds a live `Vec3`/`Vec4` value into a shader uniform without rebuilding or reloading shaders — the practical way to drive a "maker-settable" uniform (e.g. from a UI slider). Notes:
 - The named field must already exist in a UBO the material actually uses; a brand-new UBO at an unused binding won't get filled. Pack scalars into a `Vec4`.
 - The value applies on the **next frame**; no [`Client:ReloadShaders`](./client.mdx) needed for the value itself.
@@ -25,4 +48,3 @@ Feeds a live `Vec3`/`Vec4` value into a shader uniform without rebuilding or rel
 - Get the shared material the renderer actually draws with `Scene:CreateMaterial("name")` (returns the cached instance, not a copy).
 
 See also the typed [`SetPropertyVec3`](#nil-SetPropertyVec3-string-name-Vec3-vec) / [`SetPropertyVec4`](#nil-SetPropertyVec4-string-name-Vec4-vec).
-

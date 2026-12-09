@@ -34,6 +34,9 @@ because it respects the order in which the input was received and other benefits
 
 ### boolean AltKey() {#boolean-AltKey}
 
+### string KeyLabel(keyCode key) {#string-KeyLabel-keyCode-key}
+What that key shows on the player's keyboard layout: key names are positions ("W" is the key left of E), so on AZERTY KeyLabel("W") is "Z". For prompts and rebind screens; bind and read keys by name. A name that is no key ("Mouse Left") comes back unchanged.
+
 ### boolean MouseButtonDown(integer button) {#boolean-MouseButtonDown-integer-button}
 
 ### boolean MouseButton(integer button) {#boolean-MouseButton-integer-button}
@@ -73,6 +76,9 @@ Releases all keys and buttons previously set via the `Inject*` functions.
 ### boolean GetAllowGameInput() {#boolean-GetAllowGameInput}
 
 ### boolean GetRelativeMouseMode() {#boolean-GetRelativeMouseMode}
+
+### boolean GetHidePlayPrompt() {#boolean-GetHidePlayPrompt}
+True while the web page captures a frame to draw on (Virtual Matter 'Draw it'): a 'Click to play' prompt should stay closed so the frame shows the world. Set by the page, not by scripts.
 
 ### nil SetRelativeMouseMode(boolean relative) {#nil-SetRelativeMouseMode-boolean-relative}
 
