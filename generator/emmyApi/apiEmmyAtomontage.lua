@@ -8234,6 +8234,34 @@ function RigidBody:GetCollisionPrimitives(terminalOnly, worldSpace) end
 Scene = {}
 
 --[[
+What each phase of the physics solver step cost, per fixed update (server). Times in ms.
+
+| Field | Meaning |
+| - | - |
+| `update` | Number of the newest update. Pass it as `since` next time, so that no update between two calls is missed |
+| `updates` | How many updates `peak` covers: those after `since`, at most 256 back |
+| `names[i]` | Name of phase i |
+| `last[i]` | Its time in the last update |
+| `peak[i]` | Its worst time over the updates after `since` |
+| `threadSum[i]` | True where the time is summed over the threads, so it can exceed the time that passed |
+| `total[i]`, `totalUpdates` | Since the start: keep a reading and take the difference to measure a stretch |
+| `bodies`, `contacts`, `joints` | Of the last update |
+| `hubs` | Bodies whose joints are solved together (a light body loaded by several joints), last update |
+| `hubGroups` | Groups of hubs that share no body, each solved on one thread, last update |
+| `islands`, `islandLargest`, `islandSingles`, `asleepTouched`, `sleepGroups`, `islandTasks` | Of the last update |
+| `islandsSlept`, `groupsWoken`, `handedOver` | Summed over the updates after `since` |
+| `resets` | Bodies the solver's guard put back where the update began (not a number, or faster than the sane speed), over the updates after `since`. Should be 0 |
+| `resetsTotal` | The same since the start. Should be 0 |
+
+Nothing is recorded with the old solver (`update` stays where it was).
+
+[View Documentation](https://docs.atomontage.com/api/Scene#table-GetPhysicsProfile-number-since)
+]]
+--- @param since number?
+--- @return table
+function Scene:GetPhysicsProfile(since) end
+
+--[[
 Simulation time in seconds; use this instead of the sandboxed `os.time`.
 
 [View Documentation](https://docs.atomontage.com/api/Scene#number-GetTime)
