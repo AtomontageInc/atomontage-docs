@@ -3434,6 +3434,14 @@ World bounds from the parts' current values, nil when the shape is empty.
 function Composite:GetBounds() end
 
 --[[
+An upper bound on how thick the solid is, metres: a heightfield's depth, an Intersect's or Clip's thinnest part, otherwise the smallest side of its bounds. The edit guard prices an Add by it.
+
+[View Documentation](https://docs.atomontage.com/api/Composite#number-GetThickness)
+]]
+--- @return number
+function Composite:GetThickness() end
+
+--[[
 `Client`
 `Server`
 
@@ -4238,6 +4246,14 @@ World bounds of the solid.
 ]]
 --- @return Vec3 min, Vec3 max
 function Heightfield:GetBounds() end
+
+--[[
+Metres of solid along the columns (its depth), at most the smallest side of its bounds. The edit guard prices an Add by it.
+
+[View Documentation](https://docs.atomontage.com/api/Heightfield#number-GetThickness)
+]]
+--- @return number
+function Heightfield:GetThickness() end
 
 --[[
 `Client`
@@ -9847,6 +9863,15 @@ This shape cut through the centre of its bounds and stretched there: a straight 
 --- @param halfLengths number|Vec3
 --- @return Composite
 function Shape:Elongate(halfLengths) end
+
+--[[
+This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Clip-Shape-region)
+]]
+--- @param region Shape
+--- @return Composite
+function Shape:Clip(region) end
 
 --[[
 A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).

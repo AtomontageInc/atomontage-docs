@@ -13,6 +13,9 @@ Returns a deep copy: later changes to the parts do not affect the copy.
 ### Vec3? min, Vec3? max GetBounds() {#Vec3-min-Vec3-max-GetBounds}
 World bounds from the parts' current values, nil when the shape is empty.
 
+### number GetThickness() {#number-GetThickness}
+An upper bound on how thick the solid is, metres: a heightfield's depth, an Intersect's or Clip's thinnest part, otherwise the smallest side of its bounds. The edit guard prices an Add by it.
+
 ## Properties
 
 ### Vec3 pos {#Vec3-pos}

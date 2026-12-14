@@ -62,6 +62,9 @@ Keeps the side of the plane through point that the normal points to and mirrors 
 ### Composite Elongate(number|Vec3 halfLengths) {#Composite-Elongate-numberVec3-halfLengths}
 This shape cut through the centre of its bounds and stretched there: a straight piece 2 x halfLengths long inserted along each axis, the ends keeping their rounding (a sphere becomes a pill, a torus a chain link). A number elongates every axis. Not on Polygon.
 
+### Composite Clip(Shape region) {#Composite-Clip-Shape-region}
+This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. Not on Polygon.
+
 ### Composite Torus(Vec3 pos, Quat rot, number radius, number tubeRadius) {#Composite-Torus-Vec3-pos-Quat-rot-number-radius-number-tubeRadius}
 A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).
 
