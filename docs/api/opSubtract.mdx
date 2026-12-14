@@ -12,6 +12,12 @@ A [`Vox`](./vox.mdx) voxel-operation builder. Configure it with the chain (inher
 ### OpSubtract UseColor() {#OpSubtract-UseColor}
 apply the color of the subtracted object
 
+### OpSubtract OnFinished(fun onFinished) {#OpSubtract-OnFinished-fun-onFinished}
+Called once when the submitted operation ends, including errors and no-ops.
+
+### OpSubtract CountMaterial(materialName|materialName[]|nil countMat) {#OpSubtract-CountMaterial-materialNamematerialNamenil-countMat}
+count volume of material removed, summed over every destination; result is returned in OnFinished
+
 ### nil Run() {#nil-Run}
 
 ## Properties

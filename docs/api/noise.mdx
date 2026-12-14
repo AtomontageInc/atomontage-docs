@@ -1,0 +1,34 @@
+---
+title: Noise
+id: Noise
+---
+`Client`
+`Server`
+
+## Constructors
+
+### Noise Noise(table desc) {#Noise-Noise-table-desc}
+A noise made once from a description, then read with :Get, :Grid and :Fill (any thread, any number of times). Fields, all optional: type = "perlin" (default) | "cellular" | "value"; fractal = "fbm" (default) | "ridged" (sharp crests) | "billow" (rounded lumps with creases); frequency = cycles per metre, a number or a Vec3 per axis (1; Vec3(0.25, 6, 0.25) gives strata); octaves = 1 to 16 (1); gain = 0.5; lacunarity = 2; weightedStrength = 0 to 1 (0; higher keeps detail on crests and smooths valleys); seed = whole number (0; hashed, so neighbouring seeds give unrelated noises); result (cellular only) = "distance" (default; bumps, pits) | "edge" (F2 - F1: cracks, plates) | "cell" (a random value per cell); warp = &#123; amplitude = metres, frequency = cycles per metre (default: the noise's x frequency), octaves = 1 &#125; (folded, swirled shapes). Values lie in about -1 to 1: one Perlin octave reaches about +-0.93, cellular distance about -1 to 0.2. The lattice is rotated (Y along its diagonal), so floors and walls do not show a square grid and whole-number coordinates are not special. Unknown or invalid fields raise. Cost per sample from Lua: see :Get and :Grid.
+
+## Methods
+
+### number Get(number x, number? y, number? z) {#number-Get-number-x-number-y-number-z}
+One sample at x, y, z (metres); a missing y or z is 0, so Get(x) and Get(x, y) are 1D and 2D slices. Also Get(pos : Vec3).
+
+### number[] Grid(Vec3 origin, number cell, integer width, integer rows, number? scale, number? offset) {#number-Grid-Vec3-origin-number-cell-integer-width-integer-rows-number-scale-number-offset}
+width x rows samples as a new flat list, row by row, x fastest: value k = Get(origin.x + (i + 0.5) * cell, origin.y, origin.z + (j + 0.5) * cell) * scale + offset (scale 1, offset 0). These are cell centres, exactly where Shape.Heightfield puts its samples, so Shape.Heightfield&#123; origin = o, cell = c, width = w, heights = n:Grid(o, c, w, r, 6), depth = 3 &#125; lines up. Note the half cell: Get(origin.x + i * cell, ...) is not the same point as value i. One call for the whole grid, much cheaper per value than Get in a Lua loop.
+
+### table Fill(table buffer, Vec3 origin, number cell, integer width, integer rows, number? scale, number? offset) {#table-Fill-table-buffer-Vec3-origin-number-cell-integer-width-integer-rows-number-scale-number-offset}
+As Grid, into an existing table (entries 1 to width x rows; the rest is left as it is), and returns it: no new table per call, for grids remade often.
+
+## Properties
+
+### Noise perlin {#Noise-perlin}
+A ready-made Perlin noise, one octave, seed 0: Noise.perlin:Get(x, y, z).
+
+### Noise ridged {#Noise-ridged}
+A ready-made ridged Perlin noise, four octaves, seed 0: Noise.ridged:Get(x, y, z).
+
+### Noise cells {#Noise-cells}
+A ready-made cellular noise (distance to the nearest cell point), seed 0: Noise.cells:Get(x, y, z).
+

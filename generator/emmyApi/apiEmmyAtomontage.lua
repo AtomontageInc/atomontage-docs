@@ -3406,6 +3406,27 @@ All components inherit from this class. It is not meant to be instantiated direc
 --- @field onePerObject boolean (readonly)
 Component = {}
 
+--- @class Composite
+--- @field pos Vec3 Where the composite's own frame sits. Its parts are placed in that frame, so (0,0,0), the default, leaves them where they are.
+--- @field rot Quat Rotation of the composite's own frame about its pos.
+Composite = {}
+
+--[[
+Returns a deep copy: later changes to the parts do not affect the copy.
+
+[View Documentation](https://docs.atomontage.com/api/Composite#Composite-Clone)
+]]
+--- @return Composite
+function Composite:Clone() end
+
+--[[
+World bounds from the parts' current values, nil when the shape is empty.
+
+[View Documentation](https://docs.atomontage.com/api/Composite#Vec3-min-Vec3-max-GetBounds)
+]]
+--- @return Vec3? min, Vec3? max
+function Composite:GetBounds() end
+
 --[[
 `Client`
 `Server`
@@ -4164,6 +4185,47 @@ function Header:Set(properties) end
 --- @param name string
 --- @return Widget
 function Header:WidgetByName(name) end
+
+--- @class Heightfield
+--- @field origin Vec3 The grid's corner. Sample (i, j) sits at origin + ((i + 0.5) * cell, height, (j + 0.5) * cell), counted from 0.
+--- @field depth number Metres of solid under the surface; the floor follows the surface down.
+Heightfield = {}
+
+--[[
+A copy that shares the samples (they are never copied again). Change its origin or depth to make a band: clay = hf:Clone(); clay.depth = 0.55; clay.origin = hf.origin + Vec3(0, -0.7, 0).
+
+[View Documentation](https://docs.atomontage.com/api/Heightfield#Heightfield-Clone)
+]]
+--- @return Heightfield
+function Heightfield:Clone() end
+
+--[[
+World height of the surface at world x, z, nil outside the grid. The surface is smooth between the samples and does not pass through them exactly (a one-sample spike comes out at 75 %).
+
+[View Documentation](https://docs.atomontage.com/api/Heightfield#number-Height-number-x-number-z)
+]]
+--- @param x number
+--- @param z number
+--- @return number?
+function Heightfield:Height(x, z) end
+
+--[[
+Steepness of the surface at world x, z (rise over run, 1 = 45 degrees), nil outside the grid.
+
+[View Documentation](https://docs.atomontage.com/api/Heightfield#number-Slope-number-x-number-z)
+]]
+--- @param x number
+--- @param z number
+--- @return number?
+function Heightfield:Slope(x, z) end
+
+--[[
+World bounds of the solid.
+
+[View Documentation](https://docs.atomontage.com/api/Heightfield#Vec3-min-Vec3-max-GetBounds)
+]]
+--- @return Vec3 min, Vec3 max
+function Heightfield:GetBounds() end
 
 --[[
 `Client`
@@ -6049,6 +6111,61 @@ Adds a Shape (Box/Sphere/Capsule/Cylinder/Polyhedron) to the mesh as triangles o
 --- @return nil
 function Mesh:AddShape(shape, color) end
 
+--- @class Noise
+--- @field perlin Noise A ready-made Perlin noise, one octave, seed 0: Noise.perlin:Get(x, y, z).
+--- @field ridged Noise A ready-made ridged Perlin noise, four octaves, seed 0: Noise.ridged:Get(x, y, z).
+--- @field cells Noise A ready-made cellular noise (distance to the nearest cell point), seed 0: Noise.cells:Get(x, y, z).
+Noise = {}
+
+--[[
+A noise made once from a description, then read with :Get, :Grid and :Fill (any thread, any number of times). Fields, all optional: type = "perlin" (default) | "cellular" | "value"; fractal = "fbm" (default) | "ridged" (sharp crests) | "billow" (rounded lumps with creases); frequency = cycles per metre, a number or a Vec3 per axis (1; Vec3(0.25, 6, 0.25) gives strata); octaves = 1 to 16 (1); gain = 0.5; lacunarity = 2; weightedStrength = 0 to 1 (0; higher keeps detail on crests and smooths valleys); seed = whole number (0; hashed, so neighbouring seeds give unrelated noises); result (cellular only) = "distance" (default; bumps, pits) | "edge" (F2 - F1: cracks, plates) | "cell" (a random value per cell); warp = { amplitude = metres, frequency = cycles per metre (default: the noise's x frequency), octaves = 1 } (folded, swirled shapes). Values lie in about -1 to 1: one Perlin octave reaches about +-0.93, cellular distance about -1 to 0.2. The lattice is rotated (Y along its diagonal), so floors and walls do not show a square grid and whole-number coordinates are not special. Unknown or invalid fields raise. Cost per sample from Lua: see :Get and :Grid.
+
+[View Documentation](https://docs.atomontage.com/api/Noise#Noise-Noise-table-desc)
+]]
+--- @param desc table
+--- @return Noise
+function Noise(desc) end
+
+--[[
+One sample at x, y, z (metres); a missing y or z is 0, so Get(x) and Get(x, y) are 1D and 2D slices. Also Get(pos : Vec3).
+
+[View Documentation](https://docs.atomontage.com/api/Noise#number-Get-number-x-number-y-number-z)
+]]
+--- @param x number
+--- @param y number?
+--- @param z number?
+--- @return number
+function Noise:Get(x, y, z) end
+
+--[[
+width x rows samples as a new flat list, row by row, x fastest: value k = Get(origin.x + (i + 0.5) * cell, origin.y, origin.z + (j + 0.5) * cell) * scale + offset (scale 1, offset 0). These are cell centres, exactly where Shape.Heightfield puts its samples, so Shape.Heightfield{ origin = o, cell = c, width = w, heights = n:Grid(o, c, w, r, 6), depth = 3 } lines up. Note the half cell: Get(origin.x + i * cell, ...) is not the same point as value i. One call for the whole grid, much cheaper per value than Get in a Lua loop.
+
+[View Documentation](https://docs.atomontage.com/api/Noise#number-Grid-Vec3-origin-number-cell-integer-width-integer-rows-number-scale-number-offset)
+]]
+--- @param origin Vec3
+--- @param cell number
+--- @param width integer
+--- @param rows integer
+--- @param scale number?
+--- @param offset number?
+--- @return number[]
+function Noise:Grid(origin, cell, width, rows, scale, offset) end
+
+--[[
+As Grid, into an existing table (entries 1 to width x rows; the rest is left as it is), and returns it: no new table per call, for grids remade often.
+
+[View Documentation](https://docs.atomontage.com/api/Noise#table-Fill-table-buffer-Vec3-origin-number-cell-integer-width-integer-rows-number-scale-number-offset)
+]]
+--- @param buffer table
+--- @param origin Vec3
+--- @param cell number
+--- @param width integer
+--- @param rows integer
+--- @param scale number?
+--- @param offset number?
+--- @return table
+function Noise:Fill(buffer, origin, cell, width, rows, scale, offset) end
+
 --[[
 `Client`
 `Server`
@@ -6721,6 +6838,24 @@ apply the color of the subtracted object
 --- @return OpSubtract
 function OpSubtract:UseColor() end
 
+--[[
+Called once when the submitted operation ends, including errors and no-ops.
+
+[View Documentation](https://docs.atomontage.com/api/OpSubtract#OpSubtract-OnFinished-fun-onFinished)
+]]
+--- @param onFinished fun(removeStats: table<materialName, number>, computeTimeMs: number, status: "success"|"noop"|"error")
+--- @return OpSubtract
+function OpSubtract:OnFinished(onFinished) end
+
+--[[
+count volume of material removed, summed over every destination; result is returned in OnFinished
+
+[View Documentation](https://docs.atomontage.com/api/OpSubtract#OpSubtract-CountMaterial-materialNamematerialNamenil-countMat)
+]]
+--- @param countMat materialName|materialName[]|nil
+--- @return OpSubtract
+function OpSubtract:CountMaterial(countMat) end
+
 --- @return nil
 function OpSubtract:Run() end
 
@@ -7028,6 +7163,7 @@ ParticleUpdaterAcceleration = {}
 ]]
 --- @class ParticleUpdaterAlphaOverLife
 --- @field curve Interp Alpha as a fraction of the start alpha (0..1) over the particle's life. Default: from 1 down to 0. Returns a copy.
+--- @field endSeconds number 0 (default): the curve runs over the whole life. More: it runs over only the life's last endSeconds, the curve's first value before them, so the fade takes the same time whatever the lifetime (and after a hit's lifetimeAfterHit).
 ParticleUpdaterAlphaOverLife = {}
 
 --[[
@@ -7093,6 +7229,7 @@ ParticleUpdaterLights = {}
 ]]
 --- @class ParticleUpdaterSizeOverLife
 --- @field curve Interp Size as a fraction of the start size (0..1) over the particle's life (0 = birth, 1 = death). Default: from 1 down to 0. Returns a copy: assign a whole Interp to change it.
+--- @field endSeconds number 0 (default): the curve runs over the whole life. More: it runs over only the life's last endSeconds, the curve's first value before them, so the shrink takes the same time whatever the lifetime. With lifetimeAfterHit at least this long, a piece that sticks keeps its size until it shrinks into what it left (rubble into its voxel lump).
 ParticleUpdaterSizeOverLife = {}
 
 --[[
@@ -7428,12 +7565,19 @@ function Particles.GetUpdaterTypes() end
 --- @field pos Vec3 (readonly)
 --- @field impactNormal Vec3 (readonly)
 --- @field size number (readonly)
+--- @field impulse number (readonly) The size of the impulse the solver applied at the contact to resolve it. Often only part of what stopped a body, so how hard a hit was is approachSpeed
+--- @field impulseDir Vec3 (readonly) The impulse's direction, unit length (zero without an impulse). Not the surface normal: that is cldeeNormal
+--- @field approachSpeed number (readonly) How fast the two sides came together along the normal, in m/s, as the solver measured it (what carveOnImpact goes by): how hard a hit was. Of both bodies at the contact point, spin included, so the same whichever of them reports it. Resting contacts read about 0
+--- @field slideSpeed number (readonly) How fast the two sides slide along each other at the contact, in m/s, after the step, spin included (a ball rolling without slipping reads about 0): for scraping and sliding sounds
 --- @field cldeeNormal Vec3 (readonly)
 --- @field cldr Object (readonly)
 --- @field cldee Object (readonly)
 --- @field eventType PhysSimEventType (readonly)
 --- @field targetType HitType (readonly)
 --- @field cldeeMaterial string (readonly)
+--- @field cldeeColor Color? (readonly) As cldeeMaterial: the cldee's colour where it was touched, nil when no voxel of it is found there
+--- @field cldrMaterial string (readonly) As cldeeMaterial, for the cldr: the material of the body that reported the contact, where it touched
+--- @field cldrColor Color? (readonly) As cldeeColor, for the cldr
 PhysSimEvent = {}
 
 --[[
@@ -8136,6 +8280,7 @@ function Recti:Copy() end
 --- @field linearDamping number Slows the body's travel wherever it is, like air: the part of its speed lost per second (1 = down to 37% in a second). 0 (default) = none. A falling body ends at gravity / linearDamping. Used by the new solver step only.
 --- @field angularDamping number Slows the body's spin wherever it is: the part of its angular velocity lost per second (1 = down to 37% in a second). Default 0.05, as in air: half of a spin is gone after 14 seconds. 0 = none. Used by the new solver step only.
 --- @field anchored boolean Holds the body in place. While true the body does not move at all: it is not simulated, its velocity is zero, and gravity, forces and impulses do nothing. Other bodies still collide with it, as with something fixed, and may rest and sleep on it. Can be switched at any time; switching wakes the bodies touching it, and releasing it lets it fall from rest. Moving the object from Lua while anchored moves it without pushing others along. Works with the new solver step.
+--- @field carveOnImpact boolean Server. If true (the default), a hard hit on the terrain carves the body's shape into it: sand and voxels without a material give way, other materials do not. False = this body never carves (a projectile that sticks, a prop that must not dent the ground). Collisions still happen and are reported as before.
 RigidBody = {}
 
 --- @param a RigidBody
@@ -8232,34 +8377,6 @@ function RigidBody:GetCollisionPrimitives(terminalOnly, worldSpace) end
 --- @field simulationSpeed number
 --- @field gravity number
 Scene = {}
-
---[[
-What each phase of the physics solver step cost, per fixed update (server). Times in ms.
-
-| Field | Meaning |
-| - | - |
-| `update` | Number of the newest update. Pass it as `since` next time, so that no update between two calls is missed |
-| `updates` | How many updates `peak` covers: those after `since`, at most 256 back |
-| `names[i]` | Name of phase i |
-| `last[i]` | Its time in the last update |
-| `peak[i]` | Its worst time over the updates after `since` |
-| `threadSum[i]` | True where the time is summed over the threads, so it can exceed the time that passed |
-| `total[i]`, `totalUpdates` | Since the start: keep a reading and take the difference to measure a stretch |
-| `bodies`, `contacts`, `joints` | Of the last update |
-| `hubs` | Bodies whose joints are solved together (a light body loaded by several joints), last update |
-| `hubGroups` | Groups of hubs that share no body, each solved on one thread, last update |
-| `islands`, `islandLargest`, `islandSingles`, `asleepTouched`, `sleepGroups`, `islandTasks` | Of the last update |
-| `islandsSlept`, `groupsWoken`, `handedOver` | Summed over the updates after `since` |
-| `resets` | Bodies the solver's guard put back where the update began (not a number, or faster than the sane speed), over the updates after `since`. Should be 0 |
-| `resetsTotal` | The same since the start. Should be 0 |
-
-Nothing is recorded with the old solver (`update` stays where it was).
-
-[View Documentation](https://docs.atomontage.com/api/Scene#table-GetPhysicsProfile-number-since)
-]]
---- @param since number?
---- @return table
-function Scene:GetPhysicsProfile(since) end
 
 --[[
 Simulation time in seconds; use this instead of the sandboxed `os.time`.
@@ -8551,6 +8668,34 @@ All times are in microseconds (may come back as comma-formatted strings — pars
 ]]
 --- @return table
 function Scene:GetScriptsProfiling() end
+
+--[[
+What each phase of the physics solver step cost, per fixed update (server). Times in ms.
+
+| Field | Meaning |
+| - | - |
+| `update` | Number of the newest update. Pass it as `since` next time, so that no update between two calls is missed |
+| `updates` | How many updates `peak` covers: those after `since`, at most 256 back |
+| `names[i]` | Name of phase i |
+| `last[i]` | Its time in the last update |
+| `peak[i]` | Its worst time over the updates after `since` |
+| `threadSum[i]` | True where the time is summed over the threads, so it can exceed the time that passed |
+| `total[i]`, `totalUpdates` | Since the start: keep a reading and take the difference to measure a stretch |
+| `bodies`, `contacts`, `joints` | Of the last update |
+| `hubs` | Bodies whose joints are solved together (a light body loaded by several joints), last update |
+| `hubGroups` | Groups of hubs that share no body, each solved on one thread, last update |
+| `islands`, `islandLargest`, `islandSingles`, `asleepTouched`, `sleepGroups`, `islandTasks` | Of the last update |
+| `islandsSlept`, `groupsWoken`, `handedOver` | Summed over the updates after `since` |
+| `resets` | Bodies the solver's guard put back where the update began (not a number, or faster than the sane speed), over the updates after `since`. Should be 0 |
+| `resetsTotal` | The same since the start. Should be 0 |
+
+Nothing is recorded with the old solver (`update` stays where it was).
+
+[View Documentation](https://docs.atomontage.com/api/Scene#table-GetPhysicsProfile-number-since)
+]]
+--- @param since number?
+--- @return table
+function Scene:GetPhysicsProfile(since) end
 
 --[[
 `Client`
@@ -9542,6 +9687,109 @@ All shapes inherit from this class. It is not meant to be instantiated directly.
 ]]
 --- @class Shape
 Shape = {}
+
+--[[
+One shape made of all the given shapes. The parts stay live: change one and run the op again, and the op uses the new values.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Union-Shape-shapes)
+]]
+--- @param shapes Shape[]
+--- @return Composite
+function Shape:Union(shapes) end
+
+--[[
+The first shape minus all the others.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Subtract-Shape-shapes)
+]]
+--- @param shapes Shape[]
+--- @return Composite
+function Shape:Subtract(shapes) end
+
+--[[
+Only what all the given shapes share.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Intersect-Shape-shapes)
+]]
+--- @param shapes Shape[]
+--- @return Composite
+function Shape:Intersect(shapes) end
+
+--[[
+Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothUnion-Shape-shapes-number-radius)
+]]
+--- @param shapes Shape[]
+--- @param radius number
+--- @return Composite
+function Shape:SmoothUnion(shapes, radius) end
+
+--[[
+Subtract with the cut's edges rounded over radius metres.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothSubtract-Shape-shapes-number-radius)
+]]
+--- @param shapes Shape[]
+--- @param radius number
+--- @return Composite
+function Shape:SmoothSubtract(shapes, radius) end
+
+--[[
+Intersect with the edges rounded over radius metres.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothIntersect-Shape-shapes-number-radius)
+]]
+--- @param shapes Shape[]
+--- @param radius number
+--- @return Composite
+function Shape:SmoothIntersect(shapes, radius) end
+
+--[[
+This shape grown by radius metres in every direction, which rounds its edges. A Polyhedron or an Intersect keeps sharp corners (their distance outside is only a bound). Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Round-number-radius)
+]]
+--- @param radius number
+--- @return Composite
+function Shape:Round(radius) end
+
+--[[
+A hollow skin around this shape's surface, thickness metres to either side of it. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Shell-number-thickness)
+]]
+--- @param thickness number
+--- @return Composite
+function Shape:Shell(thickness) end
+
+--[[
+This shape's surface moved out by up to amplitude metres by fractal Perlin noise (in by a negative amplitude). noise = { frequency = cycles per metre (1), octaves = 1-8 (1), seed = int (0), gain = 0.5, lacunarity = 2 }. A rougher noise (amplitude x frequency large) makes the op slower. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Displace-table-noise-number-amplitude)
+]]
+--- @param noise table
+--- @param amplitude number
+--- @return Composite
+function Shape:Displace(noise, amplitude) end
+
+--[[
+This shape scaled about the centre of its bounds; a Vec3 scales each axis (a scaled Sphere is an ellipsoid). Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Scale-numberVec3-factor)
+]]
+--- @param factor number|Vec3
+--- @return Composite
+function Shape:Scale(factor) end
+
+--[[
+Terrain from a grid of heights: { origin = Vec3 (the grid's corner, default 0), cell = metres between samples, width = samples along x, heights = { ... } (row by row, x fastest; rows = #heights / width), depth = metres of solid under the surface, tile = 8 (4 or 8, tuning) }. At most 4096 x 4096 samples. Making the shape copies the heights once, on the calling frame: about 60 ns per sample (measured: 512 x 512 in 16 ms, 2048 x 2048 in 0.23 s, 4096 x 4096 in 0.95 s); it then keeps about 16 bytes per sample (4096 x 4096: 275 MB). Clones share the samples. Works in Union, Subtract, Displace, Round like any shape. To join two heightfields without a step, give each one extra sample past the shared edge and clip it with Shape.Intersect({ hf, Box(...) }).
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Heightfield-Heightfield-table-t)
+]]
+--- @param t table
+--- @return Heightfield
+function Shape:Heightfield(t) end
 
 --[[
 ---

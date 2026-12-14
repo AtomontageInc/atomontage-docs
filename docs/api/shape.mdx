@@ -15,3 +15,38 @@ All shapes inherit from this class. It is not meant to be instantiated directly.
 * [Polygon](Polygon)
 * [Polyhedron](Polyhedron)
 
+## Methods
+
+### Composite Union(Shape[] shapes) {#Composite-Union-Shape-shapes}
+One shape made of all the given shapes. The parts stay live: change one and run the op again, and the op uses the new values.
+
+### Composite Subtract(Shape[] shapes) {#Composite-Subtract-Shape-shapes}
+The first shape minus all the others.
+
+### Composite Intersect(Shape[] shapes) {#Composite-Intersect-Shape-shapes}
+Only what all the given shapes share.
+
+### Composite SmoothUnion(Shape[] shapes, number radius) {#Composite-SmoothUnion-Shape-shapes-number-radius}
+Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes.
+
+### Composite SmoothSubtract(Shape[] shapes, number radius) {#Composite-SmoothSubtract-Shape-shapes-number-radius}
+Subtract with the cut's edges rounded over radius metres.
+
+### Composite SmoothIntersect(Shape[] shapes, number radius) {#Composite-SmoothIntersect-Shape-shapes-number-radius}
+Intersect with the edges rounded over radius metres.
+
+### Composite Round(number radius) {#Composite-Round-number-radius}
+This shape grown by radius metres in every direction, which rounds its edges. A Polyhedron or an Intersect keeps sharp corners (their distance outside is only a bound). Not on Polygon.
+
+### Composite Shell(number thickness) {#Composite-Shell-number-thickness}
+A hollow skin around this shape's surface, thickness metres to either side of it. Not on Polygon.
+
+### Composite Displace(table noise, number amplitude) {#Composite-Displace-table-noise-number-amplitude}
+This shape's surface moved out by up to amplitude metres by fractal Perlin noise (in by a negative amplitude). noise = &#123; frequency = cycles per metre (1), octaves = 1-8 (1), seed = int (0), gain = 0.5, lacunarity = 2 &#125;. A rougher noise (amplitude x frequency large) makes the op slower. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
+
+### Composite Scale(number|Vec3 factor) {#Composite-Scale-numberVec3-factor}
+This shape scaled about the centre of its bounds; a Vec3 scales each axis (a scaled Sphere is an ellipsoid). Not on Polygon.
+
+### Heightfield Heightfield(table t) {#Heightfield-Heightfield-table-t}
+Terrain from a grid of heights: &#123; origin = Vec3 (the grid's corner, default 0), cell = metres between samples, width = samples along x, heights = &#123; ... &#125; (row by row, x fastest; rows = #heights / width), depth = metres of solid under the surface, tile = 8 (4 or 8, tuning) &#125;. At most 4096 x 4096 samples. Making the shape copies the heights once, on the calling frame: about 60 ns per sample (measured: 512 x 512 in 16 ms, 2048 x 2048 in 0.23 s, 4096 x 4096 in 0.95 s); it then keeps about 16 bytes per sample (4096 x 4096: 275 MB). Clones share the samples. Works in Union, Subtract, Displace, Round like any shape. To join two heightfields without a step, give each one extra sample past the shared edge and clip it with Shape.Intersect(&#123; hf, Box(...) &#125;).
+

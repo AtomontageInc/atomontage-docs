@@ -13,6 +13,18 @@ id: PhysSimEvent
 
 ### number size {#number-size}
 
+### number impulse {#number-impulse}
+The size of the impulse the solver applied at the contact to resolve it. Often only part of what stopped a body, so how hard a hit was is approachSpeed
+
+### Vec3 impulseDir {#Vec3-impulseDir}
+The impulse's direction, unit length (zero without an impulse). Not the surface normal: that is cldeeNormal
+
+### number approachSpeed {#number-approachSpeed}
+How fast the two sides came together along the normal, in m/s, as the solver measured it (what carveOnImpact goes by): how hard a hit was. Of both bodies at the contact point, spin included, so the same whichever of them reports it. Resting contacts read about 0
+
+### number slideSpeed {#number-slideSpeed}
+How fast the two sides slide along each other at the contact, in m/s, after the step, spin included (a ball rolling without slipping reads about 0): for scraping and sliding sounds
+
 ### Vec3 cldeeNormal {#Vec3-cldeeNormal}
 
 ### Object cldr {#Object-cldr}
@@ -24,4 +36,13 @@ id: PhysSimEvent
 ### HitType targetType {#HitType-targetType}
 
 ### string cldeeMaterial {#string-cldeeMaterial}
+
+### Color? cldeeColor {#Color-cldeeColor}
+As cldeeMaterial: the cldee's colour where it was touched, nil when no voxel of it is found there
+
+### string cldrMaterial {#string-cldrMaterial}
+As cldeeMaterial, for the cldr: the material of the body that reported the contact, where it touched
+
+### Color? cldrColor {#Color-cldrColor}
+As cldeeColor, for the cldr
 

@@ -10,3 +10,6 @@ id: ParticleUpdaterSizeOverLife
 ### Interp curve {#Interp-curve}
 Size as a fraction of the start size (0..1) over the particle's life (0 = birth, 1 = death). Default: from 1 down to 0. Returns a copy: assign a whole Interp to change it.
 
+### number endSeconds {#number-endSeconds}
+0 (default): the curve runs over the whole life. More: it runs over only the life's last endSeconds, the curve's first value before them, so the shrink takes the same time whatever the lifetime. With lifetimeAfterHit at least this long, a piece that sticks keeps its size until it shrinks into what it left (rubble into its voxel lump).
+

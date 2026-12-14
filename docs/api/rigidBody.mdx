@@ -103,3 +103,6 @@ Slows the body's spin wherever it is: the part of its angular velocity lost per 
 ### boolean anchored {#boolean-anchored}
 Holds the body in place. While true the body does not move at all: it is not simulated, its velocity is zero, and gravity, forces and impulses do nothing. Other bodies still collide with it, as with something fixed, and may rest and sleep on it. Can be switched at any time; switching wakes the bodies touching it, and releasing it lets it fall from rest. Moving the object from Lua while anchored moves it without pushing others along. Works with the new solver step.
 
+### boolean carveOnImpact {#boolean-carveOnImpact}
+Server. If true (the default), a hard hit on the terrain carves the body's shape into it: sand and voxels without a material give way, other materials do not. False = this body never carves (a projectile that sticks, a prop that must not dent the ground). Collisions still happen and are reported as before.
+

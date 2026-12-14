@@ -1,0 +1,29 @@
+---
+title: Heightfield
+id: Heightfield
+---
+`Client`
+`Server`
+
+## Methods
+
+### Heightfield Clone() {#Heightfield-Clone}
+A copy that shares the samples (they are never copied again). Change its origin or depth to make a band: clay = hf:Clone(); clay.depth = 0.55; clay.origin = hf.origin + Vec3(0, -0.7, 0).
+
+### number? Height(number x, number z) {#number-Height-number-x-number-z}
+World height of the surface at world x, z, nil outside the grid. The surface is smooth between the samples and does not pass through them exactly (a one-sample spike comes out at 75 %).
+
+### number? Slope(number x, number z) {#number-Slope-number-x-number-z}
+Steepness of the surface at world x, z (rise over run, 1 = 45 degrees), nil outside the grid.
+
+### Vec3 min, Vec3 max GetBounds() {#Vec3-min-Vec3-max-GetBounds}
+World bounds of the solid.
+
+## Properties
+
+### Vec3 origin {#Vec3-origin}
+The grid's corner. Sample (i, j) sits at origin + ((i + 0.5) * cell, height, (j + 0.5) * cell), counted from 0.
+
+### number depth {#number-depth}
+Metres of solid under the surface; the floor follows the surface down.
+
