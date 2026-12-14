@@ -3413,8 +3413,8 @@ Component = {}
 [View Documentation](https://docs.atomontage.com/api/Composite)
 ]]
 --- @class Composite
---- @field pos Vec3 Where the composite's own frame sits. Its parts are placed in that frame, so (0,0,0), the default, leaves them where they are.
---- @field rot Quat Rotation of the composite's own frame about its pos.
+--- @field pos Vec3 Where the composite's own frame sits; it starts at the world origin, so .rot turns the shape about the origin, not about itself (to turn it in place use :Rotate(q)). Its parts are placed in that frame, so (0,0,0), the default, leaves them where they are.
+--- @field rot Quat Turns the composite about its .pos, which starts at the world origin: a shape built elsewhere swings around the origin. To turn it in place use :Rotate(q) (about the centre of its bounds) or :Rotate(q, pivot).
 Composite = {}
 
 --[[
@@ -9734,7 +9734,7 @@ Only what all the given shapes share.
 function Shape:Intersect(shapes) end
 
 --[[
-Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes. The blend bridges a gap between parts only up to radius / 2, swells the surface where parts overlap, and joins whatever comes closer than radius: parts meant to stay apart must be more than radius apart.
+Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes. The blend bridges a gap between parts only up to radius / 2, swells the surface where parts overlap, and joins whatever comes closer than radius: parts meant to stay apart must be more than radius apart. For different radii in one shape, nest: Shape.SmoothUnion({ Shape.SmoothUnion({ body, handle }, 0.05), spout }, 0.01).
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothUnion-Shape-shapes-number-radius)
 ]]
@@ -9744,7 +9744,7 @@ Union whose seams are filled with a blend up to radius metres wide. The result d
 function Shape:SmoothUnion(shapes, radius) end
 
 --[[
-Subtract with the cut's edges rounded over radius metres.
+Subtract with the cut's edges rounded over radius metres. For different radii, nest one smooth combinator in another.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothSubtract-Shape-shapes-number-radius)
 ]]
@@ -9754,7 +9754,7 @@ Subtract with the cut's edges rounded over radius metres.
 function Shape:SmoothSubtract(shapes, radius) end
 
 --[[
-Intersect with the edges rounded over radius metres.
+Intersect with the edges rounded over radius metres. For different radii, nest one smooth combinator in another.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothIntersect-Shape-shapes-number-radius)
 ]]
@@ -9799,6 +9799,78 @@ This shape scaled about the centre of its bounds; a Vec3 scales each axis (a sca
 --- @param factor number|Vec3
 --- @return Composite
 function Shape:Scale(factor) end
+
+--[[
+This shape moved by offset metres. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Move-Vec3-offset)
+]]
+--- @param offset Vec3
+--- @return Composite
+function Shape:Move(offset) end
+
+--[[
+This shape turned by q about pivot, or, without one, about the centre of its bounds (taken when the op runs, so a part moved later still turns about the shape). Use this, not .rot, to turn a shape in place: .rot turns about .pos, which starts at the world origin. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Rotate-Quat-q-Vec3-pivot)
+]]
+--- @param q Quat
+--- @param pivot Vec3?
+--- @return Composite
+function Shape:Rotate(q, pivot) end
+
+--[[
+This shape with everything on the side the normal points to removed, at the plane through point: a flat base, or a cut-open view. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Cut-Vec3-point-Vec3-normal)
+]]
+--- @param point Vec3
+--- @param normal Vec3
+--- @return Composite
+function Shape:Cut(point, normal) end
+
+--[[
+Keeps the side of the plane through point that the normal points to and mirrors it onto the other side: a symmetric object from half its parts, at the cost of half. Exact for a shape on the kept side; a part that crosses the plane is cut at it and mirrored from there. A shape entirely on the other side raises (flip the normal). Two or three planes: mirror again. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Mirror-Vec3-point-Vec3-normal)
+]]
+--- @param point Vec3
+--- @param normal Vec3
+--- @return Composite
+function Shape:Mirror(point, normal) end
+
+--[[
+This shape cut through the centre of its bounds and stretched there: a straight piece 2 x halfLengths long inserted along each axis, the ends keeping their rounding (a sphere becomes a pill, a torus a chain link). A number elongates every axis. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Elongate-numberVec3-halfLengths)
+]]
+--- @param halfLengths number|Vec3
+--- @return Composite
+function Shape:Elongate(halfLengths) end
+
+--[[
+A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Torus-Vec3-pos-Quat-rot-number-radius-number-tubeRadius)
+]]
+--- @param pos Vec3
+--- @param rot Quat
+--- @param radius number
+--- @param tubeRadius number
+--- @return Composite
+function Shape:Torus(pos, rot, radius, tubeRadius) end
+
+--[[
+A curved tube with round ends: the circular arc from a through b to c (a handle: where it starts, how far it bows, where it ends). Three points on a line give a capsule.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Arc-Vec3-a-Vec3-b-Vec3-c-number-tubeRadius)
+]]
+--- @param a Vec3
+--- @param b Vec3
+--- @param c Vec3
+--- @param tubeRadius number
+--- @return Composite
+function Shape:Arc(a, b, c, tubeRadius) end
 
 --[[
 Terrain from a grid of heights: { origin = Vec3 (the grid's corner, default 0), cell = metres between samples, width = samples along x, heights = { ... } (row by row, x fastest; rows = #heights / width), depth = metres of solid under the surface, tile = 8 (4 or 8, tuning) }. At most 4096 x 4096 samples. Making the shape copies the heights once, on the calling frame: about 60 ns per sample (measured: 512 x 512 in 16 ms, 2048 x 2048 in 0.23 s, 4096 x 4096 in 0.95 s); it then keeps about 16 bytes per sample (4096 x 4096: 275 MB). Clones share the samples. Works in Union, Subtract, Displace, Round like any shape. To join two heightfields without a step, give each one extra sample past the shared edge and clip it with Shape.Intersect({ hf, Box(...) }).

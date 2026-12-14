@@ -27,13 +27,13 @@ The first shape minus all the others.
 Only what all the given shapes share.
 
 ### Composite SmoothUnion(Shape[] shapes, number radius) {#Composite-SmoothUnion-Shape-shapes-number-radius}
-Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes. The blend bridges a gap between parts only up to radius / 2, swells the surface where parts overlap, and joins whatever comes closer than radius: parts meant to stay apart must be more than radius apart.
+Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes. The blend bridges a gap between parts only up to radius / 2, swells the surface where parts overlap, and joins whatever comes closer than radius: parts meant to stay apart must be more than radius apart. For different radii in one shape, nest: Shape.SmoothUnion(&#123; Shape.SmoothUnion(&#123; body, handle &#125;, 0.05), spout &#125;, 0.01).
 
 ### Composite SmoothSubtract(Shape[] shapes, number radius) {#Composite-SmoothSubtract-Shape-shapes-number-radius}
-Subtract with the cut's edges rounded over radius metres.
+Subtract with the cut's edges rounded over radius metres. For different radii, nest one smooth combinator in another.
 
 ### Composite SmoothIntersect(Shape[] shapes, number radius) {#Composite-SmoothIntersect-Shape-shapes-number-radius}
-Intersect with the edges rounded over radius metres.
+Intersect with the edges rounded over radius metres. For different radii, nest one smooth combinator in another.
 
 ### Composite Round(number radius) {#Composite-Round-number-radius}
 This shape grown by radius metres in every direction, which rounds its edges. A Polyhedron or an Intersect keeps sharp corners (their distance outside is only a bound). Not on Polygon.
@@ -46,6 +46,27 @@ This shape's surface moved by amplitude metres times the noise: out where the no
 
 ### Composite Scale(number|Vec3 factor) {#Composite-Scale-numberVec3-factor}
 This shape scaled about the centre of its bounds; a Vec3 scales each axis (a scaled Sphere is an ellipsoid). Not on Polygon.
+
+### Composite Move(Vec3 offset) {#Composite-Move-Vec3-offset}
+This shape moved by offset metres. Not on Polygon.
+
+### Composite Rotate(Quat q, Vec3? pivot) {#Composite-Rotate-Quat-q-Vec3-pivot}
+This shape turned by q about pivot, or, without one, about the centre of its bounds (taken when the op runs, so a part moved later still turns about the shape). Use this, not .rot, to turn a shape in place: .rot turns about .pos, which starts at the world origin. Not on Polygon.
+
+### Composite Cut(Vec3 point, Vec3 normal) {#Composite-Cut-Vec3-point-Vec3-normal}
+This shape with everything on the side the normal points to removed, at the plane through point: a flat base, or a cut-open view. Not on Polygon.
+
+### Composite Mirror(Vec3 point, Vec3 normal) {#Composite-Mirror-Vec3-point-Vec3-normal}
+Keeps the side of the plane through point that the normal points to and mirrors it onto the other side: a symmetric object from half its parts, at the cost of half. Exact for a shape on the kept side; a part that crosses the plane is cut at it and mirrored from there. A shape entirely on the other side raises (flip the normal). Two or three planes: mirror again. Not on Polygon.
+
+### Composite Elongate(number|Vec3 halfLengths) {#Composite-Elongate-numberVec3-halfLengths}
+This shape cut through the centre of its bounds and stretched there: a straight piece 2 x halfLengths long inserted along each axis, the ends keeping their rounding (a sphere becomes a pill, a torus a chain link). A number elongates every axis. Not on Polygon.
+
+### Composite Torus(Vec3 pos, Quat rot, number radius, number tubeRadius) {#Composite-Torus-Vec3-pos-Quat-rot-number-radius-number-tubeRadius}
+A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).
+
+### Composite Arc(Vec3 a, Vec3 b, Vec3 c, number tubeRadius) {#Composite-Arc-Vec3-a-Vec3-b-Vec3-c-number-tubeRadius}
+A curved tube with round ends: the circular arc from a through b to c (a handle: where it starts, how far it bows, where it ends). Three points on a line give a capsule.
 
 ### Heightfield Heightfield(table t) {#Heightfield-Heightfield-table-t}
 Terrain from a grid of heights: &#123; origin = Vec3 (the grid's corner, default 0), cell = metres between samples, width = samples along x, heights = &#123; ... &#125; (row by row, x fastest; rows = #heights / width), depth = metres of solid under the surface, tile = 8 (4 or 8, tuning) &#125;. At most 4096 x 4096 samples. Making the shape copies the heights once, on the calling frame: about 60 ns per sample (measured: 512 x 512 in 16 ms, 2048 x 2048 in 0.23 s, 4096 x 4096 in 0.95 s); it then keeps about 16 bytes per sample (4096 x 4096: 275 MB). Clones share the samples. Works in Union, Subtract, Displace, Round like any shape. To join two heightfields without a step, give each one extra sample past the shared edge and clip it with Shape.Intersect(&#123; hf, Box(...) &#125;).

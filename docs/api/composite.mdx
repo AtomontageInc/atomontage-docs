@@ -16,8 +16,8 @@ World bounds from the parts' current values, nil when the shape is empty.
 ## Properties
 
 ### Vec3 pos {#Vec3-pos}
-Where the composite's own frame sits. Its parts are placed in that frame, so (0,0,0), the default, leaves them where they are.
+Where the composite's own frame sits; it starts at the world origin, so .rot turns the shape about the origin, not about itself (to turn it in place use :Rotate(q)). Its parts are placed in that frame, so (0,0,0), the default, leaves them where they are.
 
 ### Quat rot {#Quat-rot}
-Rotation of the composite's own frame about its pos.
+Turns the composite about its .pos, which starts at the world origin: a shape built elsewhere swings around the origin. To turn it in place use :Rotate(q) (about the centre of its bounds) or :Rotate(q, pivot).
 
