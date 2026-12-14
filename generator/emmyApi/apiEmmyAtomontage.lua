@@ -6130,14 +6130,15 @@ Adds everything another mesh holds, its vertex colours multiplied by tint when g
 function Mesh:AddMesh(source, tint) end
 
 --[[
-Adds a Shape (Box/Sphere/Capsule/Cylinder/Polyhedron) to the mesh as triangles or lines, tinted by `color`.
+Adds a shape to the mesh in one colour. Box, Sphere, Capsule, Cylinder, Polygon and Polyhedron are drawn from their own geometry and ignore detail. A combined shape (Shape.Union, :Round, :Scale, :Mirror, :Displace, Shape.Torus, Shape.Tube, ...) is sampled on a grid of cells over its bounds and its surface meshed: the outline lies within a cell of the voxels an op with the shape would make, parts thinner than a cell are drawn thicker and noise finer than two cells is left out, as voxels of that size would show them. detail is the cell size in metres; left out, the longest side of the bounds gets 48 cells (clamped to 8 to 512 either way). The mesh is built in the call and kept: the same shape drawn again, or the same shape moved or turned through its own .pos and .rot, costs only a copy of the vertices, and gives the same mesh every time. A shape whose parts are built at a new world position each frame is meshed again each time, so build a moving shape around the origin and place it with .pos and .rot. Cost grows with the surface: about four times for half the cell size. detail = "preview" is for editor previews of a shape that changes while it is dragged: each change is meshed coarsely within about 2 ms, and once the same shape is drawn again in a later frame a finer mesh is built in the background and drawn from the frame it is ready, so the mesh can change a frame or more after the call. A native shape that is only moved, turned or scaled (Sphere:Scale, an ellipsoid) is drawn exactly from its own geometry, at no extra cost. A Heightfield on its own is drawn as a grid of its surface with its floor and walls, detail its cell size (128 quads a side when left out; preview is ignored). With the Lines topology a combined shape draws its outline in the three planes through the centre of its bounds.
 
-[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddShape-Shape-shape-Color-color)
+[View Documentation](https://docs.atomontage.com/api/Mesh#nil-AddShape-Shape-shape-Color-color-numberstring-detail)
 ]]
 --- @param shape Shape
 --- @param color Color
+--- @param detail number|string?
 --- @return nil
-function Mesh:AddShape(shape, color) end
+function Mesh:AddShape(shape, color, detail) end
 
 --[[
 `Client`
@@ -9865,13 +9866,42 @@ This shape cut through the centre of its bounds and stretched there: a straight 
 function Shape:Elongate(halfLengths) end
 
 --[[
-This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. Not on Polygon.
+This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. A Paint is not thinned at the region's wall either. A Remove follows the same rule: the voxels it exposes at the region's wall take this shape's normal; to leave a face at the region, use Shape.Intersect. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Clip-Shape-region)
 ]]
 --- @param region Shape
 --- @return Composite
 function Shape:Clip(region) end
+
+--[[
+This shape coloured r, g, b (0 to 1), or by a Color: inside one op, each part keeps its own colour (Vox:Add(Shape.SmoothUnion({ body:Color(1, 0.8, 0.1), beak:Color(1, 0.5, 0) }, 0.05)):Run()). Where parts overlap the later one in the list wins; in a smooth blend the colours mix over the blend radius; a cutter's colour shows on the cut face; a Clip's region never colours. An inner colour wins over an outer one. Parts without a colour take the op's :Color. The colour is written on the surface only, as an op's. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Color-numberColor-r-number-g-number-b)
+]]
+--- @param r number|Color
+--- @param g number?
+--- @param b number?
+--- @return Composite
+function Shape:Color(r, g, b) end
+
+--[[
+This shape's roughness, 0 to 1, by the same rules as :Color. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Roughness-number-x)
+]]
+--- @param x number
+--- @return Composite
+function Shape:Roughness(x) end
+
+--[[
+This shape's metallicity, 0 to 1, by the same rules as :Color. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Metallicity-number-x)
+]]
+--- @param x number
+--- @return Composite
+function Shape:Metallicity(x) end
 
 --[[
 A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).
