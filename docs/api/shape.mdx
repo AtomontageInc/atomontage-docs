@@ -27,7 +27,7 @@ The first shape minus all the others.
 Only what all the given shapes share.
 
 ### Composite SmoothUnion(Shape[] shapes, number radius) {#Composite-SmoothUnion-Shape-shapes-number-radius}
-Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes.
+Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes. The blend bridges a gap between parts only up to radius / 2, swells the surface where parts overlap, and joins whatever comes closer than radius: parts meant to stay apart must be more than radius apart.
 
 ### Composite SmoothSubtract(Shape[] shapes, number radius) {#Composite-SmoothSubtract-Shape-shapes-number-radius}
 Subtract with the cut's edges rounded over radius metres.
@@ -41,8 +41,8 @@ This shape grown by radius metres in every direction, which rounds its edges. A 
 ### Composite Shell(number thickness) {#Composite-Shell-number-thickness}
 A hollow skin around this shape's surface, thickness metres to either side of it. Not on Polygon.
 
-### Composite Displace(table noise, number amplitude) {#Composite-Displace-table-noise-number-amplitude}
-This shape's surface moved out by up to amplitude metres by fractal Perlin noise (in by a negative amplitude). noise = &#123; frequency = cycles per metre (1), octaves = 1-8 (1), seed = int (0), gain = 0.5, lacunarity = 2 &#125;. A rougher noise (amplitude x frequency large) makes the op slower. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
+### Composite Displace(Noise|table noise, number amplitude) {#Composite-Displace-Noisetable-noise-number-amplitude}
+This shape's surface moved by amplitude metres times the noise: out where the noise is positive, in where it is negative (a negative amplitude the other way round). noise is a Noise or its description table (the fields of Noise&#123; ... &#125;): perlin and value noise, cellular with result = "distance" or "edge", any fractal, a frequency per axis, clamp. Cellular result = "cell" (it jumps) and warp (no bound on its slope) raise. Cellular values run from -1 to about 0.3, so a positive amplitude cuts in (pits at the cell points with "distance", grooves along the borders with "edge"), a negative one raises, and the whole surface shifts by about half the amplitude. A rougher noise (amplitude x frequency large, ridged or billow, a narrow clamp) makes the op slower. Octaves shorter than two of the target's voxels are left out: they would only alias. :Displace evaluates in float, Noise:Get in double: at the same point the two may differ in the last digits. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
 
 ### Composite Scale(number|Vec3 factor) {#Composite-Scale-numberVec3-factor}
 This shape scaled about the centre of its bounds; a Vec3 scales each axis (a scaled Sphere is an ellipsoid). Not on Polygon.

@@ -3406,6 +3406,12 @@ All components inherit from this class. It is not meant to be instantiated direc
 --- @field onePerObject boolean (readonly)
 Component = {}
 
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/Composite)
+]]
 --- @class Composite
 --- @field pos Vec3 Where the composite's own frame sits. Its parts are placed in that frame, so (0,0,0), the default, leaves them where they are.
 --- @field rot Quat Rotation of the composite's own frame about its pos.
@@ -4186,6 +4192,12 @@ function Header:Set(properties) end
 --- @return Widget
 function Header:WidgetByName(name) end
 
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/Heightfield)
+]]
 --- @class Heightfield
 --- @field origin Vec3 The grid's corner. Sample (i, j) sits at origin + ((i + 0.5) * cell, height, (j + 0.5) * cell), counted from 0.
 --- @field depth number Metres of solid under the surface; the floor follows the surface down.
@@ -6111,6 +6123,12 @@ Adds a Shape (Box/Sphere/Capsule/Cylinder/Polyhedron) to the mesh as triangles o
 --- @return nil
 function Mesh:AddShape(shape, color) end
 
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/Noise)
+]]
 --- @class Noise
 --- @field perlin Noise A ready-made Perlin noise, one octave, seed 0: Noise.perlin:Get(x, y, z).
 --- @field ridged Noise A ready-made ridged Perlin noise, four octaves, seed 0: Noise.ridged:Get(x, y, z).
@@ -6118,7 +6136,7 @@ function Mesh:AddShape(shape, color) end
 Noise = {}
 
 --[[
-A noise made once from a description, then read with :Get, :Grid and :Fill (any thread, any number of times). Fields, all optional: type = "perlin" (default) | "cellular" | "value"; fractal = "fbm" (default) | "ridged" (sharp crests) | "billow" (rounded lumps with creases); frequency = cycles per metre, a number or a Vec3 per axis (1; Vec3(0.25, 6, 0.25) gives strata); octaves = 1 to 16 (1); gain = 0.5; lacunarity = 2; weightedStrength = 0 to 1 (0; higher keeps detail on crests and smooths valleys); seed = whole number (0; hashed, so neighbouring seeds give unrelated noises); result (cellular only) = "distance" (default; bumps, pits) | "edge" (F2 - F1: cracks, plates) | "cell" (a random value per cell); warp = { amplitude = metres, frequency = cycles per metre (default: the noise's x frequency), octaves = 1 } (folded, swirled shapes). Values lie in about -1 to 1: one Perlin octave reaches about +-0.93, cellular distance about -1 to 0.2. The lattice is rotated (Y along its diagonal), so floors and walls do not show a square grid and whole-number coordinates are not special. Unknown or invalid fields raise. Cost per sample from Lua: see :Get and :Grid.
+A noise made once from a description, then read with :Get, :Grid and :Fill (any thread, any number of times). Fields, all optional: type = "perlin" (default) | "cellular" | "value"; fractal = "fbm" (default) | "ridged" (sharp crests) | "billow" (rounded lumps with creases); frequency = cycles per metre, a number or a Vec3 per axis (1; Vec3(0.25, 6, 0.25) gives strata); octaves = 1 to 16 (1); gain = 0.5; lacunarity = 2; weightedStrength = 0 to 1 (0; higher keeps detail on crests and smooths valleys); seed = whole number (0; hashed, so neighbouring seeds give unrelated noises); result (cellular only) = "distance" (default; bumps, pits) | "edge" (F2 - F1: cracks, plates) | "cell" (a random value per cell); clamp = { lo, hi } (the value clamped to lo..hi, then stretched back to -1..1: plateaus, flat plates; in :Displace the slope grows by 2 / (hi - lo)); warp = { amplitude = metres, frequency = cycles per metre (default: the noise's x frequency), octaves = 1 } (folded, swirled shapes). Values lie in about -1 to 1: one Perlin octave reaches about +-0.93, cellular distance about -1 to 0.2. The lattice is rotated (Y along its diagonal), so floors and walls do not show a square grid and whole-number coordinates are not special. Unknown or invalid fields raise. Cost per sample from Lua: see :Get and :Grid.
 
 [View Documentation](https://docs.atomontage.com/api/Noise#Noise-Noise-table-desc)
 ]]
@@ -6127,7 +6145,7 @@ A noise made once from a description, then read with :Get, :Grid and :Fill (any 
 function Noise(desc) end
 
 --[[
-One sample at x, y, z (metres); a missing y or z is 0, so Get(x) and Get(x, y) are 1D and 2D slices. Also Get(pos : Vec3).
+One sample at x, y, z (metres); a missing y or z is 0, so Get(x) and Get(x, y) are 1D and 2D slices. Also Get(pos : Vec3). About 100 ns a call (one Perlin octave; math.perlinNoise 40 ns); in a hot loop, local get = noise.Get once and get(noise, x, y, z) skips the method lookup (60 ns).
 
 [View Documentation](https://docs.atomontage.com/api/Noise#number-Get-number-x-number-y-number-z)
 ]]
@@ -9716,7 +9734,7 @@ Only what all the given shapes share.
 function Shape:Intersect(shapes) end
 
 --[[
-Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes.
+Union whose seams are filled with a blend up to radius metres wide. The result does not depend on the order of the shapes. The blend bridges a gap between parts only up to radius / 2, swells the surface where parts overlap, and joins whatever comes closer than radius: parts meant to stay apart must be more than radius apart.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-SmoothUnion-Shape-shapes-number-radius)
 ]]
@@ -9764,11 +9782,11 @@ A hollow skin around this shape's surface, thickness metres to either side of it
 function Shape:Shell(thickness) end
 
 --[[
-This shape's surface moved out by up to amplitude metres by fractal Perlin noise (in by a negative amplitude). noise = { frequency = cycles per metre (1), octaves = 1-8 (1), seed = int (0), gain = 0.5, lacunarity = 2 }. A rougher noise (amplitude x frequency large) makes the op slower. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
+This shape's surface moved by amplitude metres times the noise: out where the noise is positive, in where it is negative (a negative amplitude the other way round). noise is a Noise or its description table (the fields of Noise{ ... }): perlin and value noise, cellular with result = "distance" or "edge", any fractal, a frequency per axis, clamp. Cellular result = "cell" (it jumps) and warp (no bound on its slope) raise. Cellular values run from -1 to about 0.3, so a positive amplitude cuts in (pits at the cell points with "distance", grooves along the borders with "edge"), a negative one raises, and the whole surface shifts by about half the amplitude. A rougher noise (amplitude x frequency large, ridged or billow, a narrow clamp) makes the op slower. Octaves shorter than two of the target's voxels are left out: they would only alias. :Displace evaluates in float, Noise:Get in double: at the same point the two may differ in the last digits. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
 
-[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Displace-table-noise-number-amplitude)
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Displace-Noisetable-noise-number-amplitude)
 ]]
---- @param noise table
+--- @param noise Noise|table
 --- @param amplitude number
 --- @return Composite
 function Shape:Displace(noise, amplitude) end
