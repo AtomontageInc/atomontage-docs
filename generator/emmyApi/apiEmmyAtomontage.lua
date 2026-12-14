@@ -9875,7 +9875,7 @@ This shape limited to region: the op writes voxels only where both are, but the 
 function Shape:Clip(region) end
 
 --[[
-This shape coloured r, g, b (0 to 1), or by a Color: inside one op, each part keeps its own colour (Vox:Add(Shape.SmoothUnion({ body:Color(1, 0.8, 0.1), beak:Color(1, 0.5, 0) }, 0.05)):Run()). Where parts overlap the later one in the list wins; in a smooth blend the colours mix over the blend radius; a cutter's colour shows on the cut face; a Clip's region never colours. An inner colour wins over an outer one. Parts without a colour take the op's :Color. The colour is written on the surface only, as an op's. Not on Polygon.
+This shape coloured r, g, b (0 to 1), or by a Color: inside one op, each part keeps its own colour (Vox:Add(Shape.SmoothUnion({ body:Color(1, 0.8, 0.1), beak:Color(1, 0.5, 0) }, 0.05)):Run()). Shape.Union uses the order, Shape.SmoothUnion does not: in a Union the later of two overlapping parts wins, in a SmoothUnion the colours mix by distance over the blend radius, inside a part or not, as the shape does (for a vein that keeps its colour, put a Union of the body and the vein in it). A cutter's colour shows on the cut face; a Clip's region never colours. An inner colour wins over an outer one. Parts without a colour take the op's :Color. The colour is written on the surface only, as an op's. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Color-numberColor-r-number-g-number-b)
 ]]
