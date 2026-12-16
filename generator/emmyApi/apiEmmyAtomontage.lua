@@ -9866,7 +9866,7 @@ This shape cut through the centre of its bounds and stretched there: a straight 
 function Shape:Elongate(halfLengths) end
 
 --[[
-This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. A Paint is not thinned at the region's wall either. A Remove follows the same rule: the voxels it exposes at the region's wall take this shape's normal; to leave a face at the region, use Shape.Intersect. Not on Polygon.
+This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. A Paint is not thinned at the region's wall either. A Remove follows the same rule: the voxels it exposes at the region's wall take this shape's normal; to leave a face at the region, use Shape.Intersect. A Clip keeps the normals of the uncut shape, so where the shape bulges beyond the region (a smooth union of two boxes side by side) the cut face shades as the bulge; use Shape.Intersect when the region's faces should be the surface. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Clip-Shape-region)
 ]]
@@ -9902,6 +9902,15 @@ This shape's metallicity, 0 to 1, by the same rules as :Color. Not on Polygon.
 --- @param x number
 --- @return Composite
 function Shape:Metallicity(x) end
+
+--[[
+This shape's material (a name from VoxelEdit():GetMaterialNames()): inside one op, each part writes its own material through its whole volume, and its texture shows on its surface as an op's :Material does (Vox:Add(Shape.Union({ rock:Material("stone"), vein:Material("gold") })):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion a voxel takes the material with the largest share, so the border runs along the middle of the blend, while the textures mix across the blend radius. Parts without a material take the op's :Material, or keep what the voxels had when the op has none. A cutter's material does not reach the cut face (its colour does). Raises for an unknown name. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Material-string-name)
+]]
+--- @param name string
+--- @return Composite
+function Shape:Material(name) end
 
 --[[
 A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).
