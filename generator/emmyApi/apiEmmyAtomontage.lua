@@ -9904,13 +9904,34 @@ This shape's metallicity, 0 to 1, by the same rules as :Color. Not on Polygon.
 function Shape:Metallicity(x) end
 
 --[[
-This shape's material (a name from VoxelEdit():GetMaterialNames()): inside one op, each part writes its own material through its whole volume, and its texture shows on its surface as an op's :Material does (Vox:Add(Shape.Union({ rock:Material("stone"), vein:Material("gold") })):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion a voxel takes the material with the largest share, so the border runs along the middle of the blend, while the textures mix across the blend radius. Parts without a material take the op's :Material, or keep what the voxels had when the op has none. A cutter's material does not reach the cut face (its colour does). Raises for an unknown name. Not on Polygon.
+This shape's material (a name from VoxelEdit():GetMaterialNames()): inside one op, each part writes its own material through its whole volume, and its texture shows on its surface as an op's :Material does (Vox:Add(Shape.Union({ rock:Material("stone"), vein:Material("gold") })):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion a voxel takes the material with the largest share, so the border runs along the middle of the blend, while the textures mix across the blend radius. Parts without a material take the op's :Material, or keep what the voxels had when the op has none. A cutter's material does not reach the cut face (its colour does). With Standard lighting (a server started with --lighting=Standard, as the Steam server config is) the materials are written the same, but a blend shows each voxel's own material's image, unmixed, so it switches on the middle. Raises for an unknown name. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Material-string-name)
 ]]
 --- @param name string
 --- @return Composite
 function Shape:Material(name) end
+
+--[[
+This shape's image, the op's :TriplanarTexture for one part (the same arguments): inside one op, each part shows its own image, sampled from the three world axes (Vox:Add(Shape.SmoothUnion({ a:TriplanarTexture("color_3"), b:TriplanarTexture(rock) }, 0.5)):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion the images mix by share across the blend radius, the same on both sides of the middle. A part's image replaces its material's, and its :Color tints it, as on an op; an inner texture wins over an outer one; a cutter's texture does not reach the cut face. Add and Paint. At most 32 textures per op; an op with its own :Texture or :TriplanarTexture cannot carry textured parts; part textures need IBL lighting (a server started with --lighting=Standard, as the Steam server config is, would show none, so the op raises; all three at :Run()). The images are resolved and checked at the call. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-TriplanarTexture-stringAssetAssetLink-tex-Vec3-anchor-number-scale-stringAssetAssetLinkboolean-normal-number-normalScale)
+]]
+--- @param tex string|Asset|AssetLink
+--- @param anchor Vec3?
+--- @param scale number?
+--- @param normal string|Asset|AssetLink|boolean?
+--- @param normalScale number?
+--- @return Composite
+function Shape:TriplanarTexture(tex, anchor, scale, normal, normalScale) end
+
+--[[
+Not on a shape: a planar projection is an op's (Vox:Add(...):Texture(...)). Raises; use :TriplanarTexture on a part, or a separate Paint.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Texture)
+]]
+--- @return Composite
+function Shape:Texture() end
 
 --[[
 A ring: a tube of tubeRadius around a circle of radius, in the local xz plane (axis local +Y, as Shape.Prism).
