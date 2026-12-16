@@ -9866,6 +9866,28 @@ This shape cut through the centre of its bounds and stretched there: a straight 
 function Shape:Elongate(halfLengths) end
 
 --[[
+This shape twisted about the line through point along axis: turned by radiansPerMetre times the height along the axis (0 at point; a positive rate turns counter-clockwise as seen from the side the axis points to), a screw, a twisted column. The op gets slower as the twist gets steeper: its distance is divided by the twist's largest stretch, about 1.2 for a quarter turn over 2 m at 0.5 m from the axis, 1.5 for a quarter turn per metre. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Twist-Vec3-point-Vec3-axis-number-radiansPerMetre)
+]]
+--- @param point Vec3
+--- @param axis Vec3
+--- @param radiansPerMetre number
+--- @return Composite
+function Shape:Twist(point, axis, radiansPerMetre) end
+
+--[[
+This shape narrowed (or widened) across the line from a to b: its cross-section scaled from 1 at a to scale at b, constant beyond both (a tapered column, a cone from a cylinder; scale above 0). The op gets slower the stronger the taper: its distance is divided by the taper's largest stretch, about 3.4 for 1 to 0.35 over 2 m at 0.64 m from the line. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Taper-Vec3-a-Vec3-b-number-scale)
+]]
+--- @param a Vec3
+--- @param b Vec3
+--- @param scale number
+--- @return Composite
+function Shape:Taper(a, b, scale) end
+
+--[[
 This shape limited to region: the op writes voxels only where both are, but the normals (and colours) come from this shape alone, so the region's faces never shade as a surface. Chunks of one terrain (hf:Clip(Box(...)) side by side) and segments of one stroke join without a line. The distance is an Intersect's. A heightfield clipped by an axis-aligned Box keeps the column fill. A Paint is not thinned at the region's wall either. A Remove follows the same rule: the voxels it exposes at the region's wall take this shape's normal; to leave a face at the region, use Shape.Intersect. A Clip keeps the normals of the uncut shape, so where the shape bulges beyond the region (a smooth union of two boxes side by side) the cut face shades as the bulge; use Shape.Intersect when the region's faces should be the surface. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Clip-Shape-region)
@@ -9904,7 +9926,7 @@ This shape's metallicity, 0 to 1, by the same rules as :Color. Not on Polygon.
 function Shape:Metallicity(x) end
 
 --[[
-This shape's material (a name from VoxelEdit():GetMaterialNames()): inside one op, each part writes its own material through its whole volume, and its texture shows on its surface as an op's :Material does (Vox:Add(Shape.Union({ rock:Material("stone"), vein:Material("gold") })):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion a voxel takes the material with the largest share, so the border runs along the middle of the blend, while the textures mix across the blend radius. Parts without a material take the op's :Material, or keep what the voxels had when the op has none. A cutter's material does not reach the cut face (its colour does). With Standard lighting (a server started with --lighting=Standard, as the Steam server config is) the materials are written the same, but a blend shows each voxel's own material's image, unmixed, so it switches on the middle. Raises for an unknown name. Not on Polygon.
+This shape's material (a name from VoxelEdit():GetMaterialNames()): inside one op, each part writes its own material through its whole volume, and its texture shows on its surface as an op's :Material does (Vox:Add(Shape.Union({ rock:Material("stone"), vein:Material("gold") })):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion a voxel takes the material with the largest share, so the border runs along the middle of the blend, while the textures mix across the blend radius. Parts without a material take the op's :Material, or keep what the voxels had when the op has none. A cutter's material does not reach the cut face (its colour does). The materials are written under any lighting; their images mix across a blend with IBL lighting only (every shipped config ends with --lighting=IBL). Raises for an unknown name. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Material-string-name)
 ]]
@@ -9913,7 +9935,7 @@ This shape's material (a name from VoxelEdit():GetMaterialNames()): inside one o
 function Shape:Material(name) end
 
 --[[
-This shape's image, the op's :TriplanarTexture for one part (the same arguments): inside one op, each part shows its own image, sampled from the three world axes (Vox:Add(Shape.SmoothUnion({ a:TriplanarTexture("color_3"), b:TriplanarTexture(rock) }, 0.5)):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion the images mix by share across the blend radius, the same on both sides of the middle. A part's image replaces its material's, and its :Color tints it, as on an op; an inner texture wins over an outer one; a cutter's texture does not reach the cut face. Add and Paint. At most 32 textures per op; an op with its own :Texture or :TriplanarTexture cannot carry textured parts; part textures need IBL lighting (a server started with --lighting=Standard, as the Steam server config is, would show none, so the op raises; all three at :Run()). The images are resolved and checked at the call. Not on Polygon.
+This shape's image, the op's :TriplanarTexture for one part (the same arguments): inside one op, each part shows its own image, sampled from the three world axes (Vox:Add(Shape.SmoothUnion({ a:TriplanarTexture("color_3"), b:TriplanarTexture(rock) }, 0.5)):Run()). In a Shape.Union the later of two overlapping parts wins; in a Shape.SmoothUnion the images mix by share across the blend radius, the same on both sides of the middle. A part's image replaces its material's, and its :Color tints it, as on an op; an inner texture wins over an outer one; a cutter's texture does not reach the cut face. Add and Paint. At most 32 textures per op; an op with its own :Texture or :TriplanarTexture cannot carry textured parts; part textures need IBL lighting (a server whose last --lighting option is Standard, which no shipped config is, would show none, so the op raises; all three at :Run()). The images are resolved and checked at the call. Not on Polygon.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-TriplanarTexture-stringAssetAssetLink-tex-Vec3-anchor-number-scale-stringAssetAssetLinkboolean-normal-number-normalScale)
 ]]
@@ -9956,6 +9978,31 @@ A curved tube with round ends: the circular arc from a through b to c (a handle:
 --- @param tubeRadius number
 --- @return Composite
 function Shape:Arc(a, b, c, tubeRadius) end
+
+--[[
+A turned shape (a vase, a baluster, a bottle, a wheel): the profile turned about the local +Y axis through pos. Each point is Vec2(distance from the axis, height); none below 0. The profile is a closed outline (the last point joins the first; points on the axis close it along the axis: Shape.Revolve(pos, rot, { Vec2(0, 0), Vec2(0.2, 0), Vec2(0.28, 0.3), Vec2(0.12, 0.55), Vec2(0, 0.55) })), or with opts.thickness an open line drawn that thick (a bowl's wall). opts.smooth = true runs a spline through the points (a point on the axis stays a corner; where the spline would cross the axis it is put on it). Exact, so :Round and :Shell work on it. At most 4096 points.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Revolve-Vec3-pos-Quat-rot-Vec2-profile-table-opts)
+]]
+--- @param pos Vec3
+--- @param rot Quat
+--- @param profile Vec2[]
+--- @param opts table?
+--- @return Composite
+function Shape:Revolve(pos, rot, profile, opts) end
+
+--[[
+A plate cut from an outline: the outline in the local xz plane (each Vec2 gives local x and z) through pos, pushed up along local +Y by height. A closed outline (the last point joins the first; one that crosses itself fills by even-odd), or with opts.thickness an open line drawn that thick (a wall along a path; repeat the first point to close it). opts.smooth = true runs a spline through the points. Exact, so :Round(r) rounds its edges. At most 4096 points.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Extrude-Vec3-pos-Quat-rot-Vec2-outline-number-height-table-opts)
+]]
+--- @param pos Vec3
+--- @param rot Quat
+--- @param outline Vec2[]
+--- @param height number
+--- @param opts table?
+--- @return Composite
+function Shape:Extrude(pos, rot, outline, height, opts) end
 
 --[[
 Terrain from a grid of heights: { origin = Vec3 (the grid's corner, default 0), cell = metres between samples, width = samples along x, heights = { ... } (row by row, x fastest; rows = #heights / width), depth = metres of solid under the surface, tile = 8 (4 or 8, tuning) }. At most 4096 x 4096 samples. Making the shape copies the heights once, on the calling frame: about 60 ns per sample (measured: 512 x 512 in 16 ms, 2048 x 2048 in 0.23 s, 4096 x 4096 in 0.95 s); it then keeps about 16 bytes per sample (4096 x 4096: 275 MB). Clones share the samples. Works in Union, Subtract, Displace, Round like any shape. To join two heightfields without a step, give each one extra sample past the shared edge and clip it with Shape.Intersect({ hf, Box(...) }).
