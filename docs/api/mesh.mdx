@@ -72,6 +72,9 @@ Adds a shape to the mesh in one colour. Box, Sphere, Capsule, Cylinder, Polygon 
 
 ### PrimitiveTopology topology {#PrimitiveTopology-topology}
 
+### number lineWidth {#number-lineWidth}
+Width of the lines of a Lines or LineStrip mesh, in screen pixels: as thick at any distance from the camera, with edges smoothed over about a pixel, and nothing to redo when the camera moves. 1 (the default) draws plain 1-pixel lines; 1 or more, an error otherwise. Wider lines take the material 'vertex-color', 'vertex-color-solid' or 'vertex-color-xray' (AE:GetBuiltinMaterial); with another material they stay 1 pixel wide and a warning is logged. A new width takes effect on the next frame without rebuilding the mesh. Not saved with the scene.
+
 ### integer vertexCount {#integer-vertexCount}
 
 ### integer indexCount {#integer-indexCount}

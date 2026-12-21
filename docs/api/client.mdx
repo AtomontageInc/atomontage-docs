@@ -178,8 +178,8 @@ Back to white 1: the scene as lit without SetAmbient.
 
 ### nil SetIntersectionSphere(Vec3 posWC, number radius) {#nil-SetIntersectionSphere-Vec3-posWC-number-radius}
 
-### nil WriteToScreen(string text, Vec2 pos, Vec2 anchor, Color color, integer? size, Color? outlineColor, number? time, number? outlineWidth, Asset? font) {#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth-Asset-font}
-Writes text to the screen at pos; font = a FontFile Asset to draw with (see AddFont), nil = the screen-label font. Table form: WriteToScreen(text, pos, parms) where parms = &#123; anchor=, color=, size=, time=, outlineColor=, outlineWidth=, font= (a FontFile Asset, see AddFont), ...any Label property &#125;; extra keys (bevel, melt, glitch, bend/twist/wave, reveal*, pattern*, gradient, layers, ...) are forwarded to the label widget, so all text FX work. outlineWidth in px (default 3).
+### nil WriteToScreen(string text, Vec2 pos, Vec2 anchor, Color color, integer? size, Color? outlineColor, number? time, number? outlineWidth, Asset|string? font) {#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth-Assetstring-font}
+Writes text to the screen at pos, bold. font = a FontFile Asset (see AddFont) or a font role: nil or "game" = the game's font (SetGameFont; Inter until a game sets one), "ui" = the editor font (Inter; editor tools use it, so a game's font never reaches them). Table form: WriteToScreen(text, pos, parms) where parms = &#123; anchor=, color=, size=, time=, outlineColor=, outlineWidth=, font= (as above), fontBold= (default true), ...any Label property &#125;; extra keys (bevel, melt, glitch, bend/twist/wave, reveal*, pattern*, gradient, layers, ...) are forwarded to the label widget, so all text FX work. outlineWidth in px (default 3).
 
 ### boolean AddFont(Asset font) {#boolean-AddFont-Asset-font}
 Makes the font in a FontFile asset (a .ttf/.otf upload; Asset or AssetLink) available to text on this client: it is baked into its own atlas and texture, ASCII at once, other characters the first time they are drawn; characters the font lacks come from the default font. Select it with a widget's `font` property, or `font =` in the table form of WriteToScreen. Using a font there adds it too, so AddFont mostly preloads. A font the client has not downloaded yet is fetched first - text shows the default font until it is ready (IsFontReady). False when the asset is not a FontFile.
@@ -187,8 +187,11 @@ Makes the font in a FontFile asset (a .ttf/.otf upload; Asset or AssetLink) avai
 ### boolean IsFontReady(Asset font) {#boolean-IsFontReady-Asset-font}
 True once the font of this FontFile asset is baked and text draws with it (see AddFont).
 
-### number MeasureText(string text, number emPx, Asset? font) {#number-MeasureText-string-text-number-emPx-Asset-font}
-Advance width in pixels of text drawn at em size emPx (TextFontSizePx(size) for Text()/WriteToScreen) in a FontFile asset's font, or the screen-label font when font is nil. With newlines the widest line counts. Measures with the default font while the font is not ready (IsFontReady).
+### number MeasureText(string text, number emPx, Asset|string? font, boolean? bold) {#number-MeasureText-string-text-number-emPx-Assetstring-font-boolean-bold}
+Advance width in pixels of text drawn at em size emPx (TextFontSizePx(size) for Text()/WriteToScreen) in font: a FontFile asset or a role as WriteToScreen takes it (nil = "game"); bold defaults to true, as screen text. With newlines the widest line counts. Measures with the default font while the font is not ready (IsFontReady).
+
+### nil SetGameFont(Asset? font, Asset? boldFont) {#nil-SetGameFont-Asset-font-Asset-boldFont}
+Sets this client's "game" font: the font of WriteToScreen/Text() without a font, and of widgets with fontName = "game". FontFile assets; boldFont is used where text is bold (screen text is), nil = font. SetGameFont() returns to Inter. Editor tools draw with "ui" and never change. Call it from your game's client script (Start), e.g. from serialized Asset("FontFile") fields; a Lua reset clears it.
 
 ### nil CloseApp() {#nil-CloseApp}
 
@@ -324,6 +327,21 @@ The server deleted these montage assets (by id): drops this client's mirror copi
 
 ### boolean CanReadClipboardImage() {#boolean-CanReadClipboardImage}
 True where PasteClipboardImage can read the clipboard on request (desktop), false in a browser.
+
+### number? CaptureView(table? opts) {#number-CaptureView-table-opts}
+Captures this client's whole window as the player sees it, UI included, with the live camera, into &lt;user data>/Sketches/&lt;name>.png plus a &lt;name>.json sidecar (camera position, rotation in degrees, vertical FOV, image size, opts.meta). Asynchronous: returns a capture id to poll with GetViewCapture, or nil while another capture is in flight. opts: name (file name without extension, default 'sketch &lt;datetime>'), meta (a JSON string stored as the sidecar's meta), maxWidth/maxHeight (default 1600, downscaling only).
+
+### table? GetViewCapture(number id) {#table-GetViewCapture-number-id}
+Result of CaptureView: nil while it runs, then &#123; path = png, json = sidecar &#125; or &#123; error = text &#125;.
+
+### nil CancelViewCapture(number id) {#nil-CancelViewCapture-number-id}
+Drops capture id if it has not finished: its frame is not taken or saved, and GetViewCapture(id) then answers &#123; error = 'cancelled' &#125;.
+
+### boolean CopyViewCapture(number id) {#boolean-CopyViewCapture-number-id}
+Desktop: puts the PNG of finished capture id on the system clipboard as an image, so it pastes into other apps. Only that capture's own picture. False in a browser, for an unknown, unfinished or failed capture, or when the system refuses.
+
+### nil SetDrawingOverlay(boolean on) {#nil-SetDrawingOverlay-boolean-on}
+The F7 sketch overlay (Resources/UI/Sketch.lua) is up: keeps the SDK's 'Click to play' prompts closed (Input:GetHidePlayPrompt) so the sketch shows the world. Turn it off when the overlay closes.
 
 ### boolean ConsumeBrowserImagePaste() {#boolean-ConsumeBrowserImagePaste}
 Browser: true once after the page's paste event delivered an image or copied files (routed like a drop at the mouse), so the same Ctrl+V does not also paste copied objects. Always false on desktop.

@@ -27,6 +27,9 @@ Returns the world-space axis-aligned bounds (center, size). Affected by the obje
 
 ### Vec3 center, Quat rot, Vec3 size GetBounds() {#Vec3-center-Quat-rot-Vec3-size-GetBounds}
 
+### table GetRenderDetail() {#table-GetRenderDetail}
+Client only (raises an error on the server): how detailed this object was drawn in this client's view, in the last frame it was drawn in. &#123; drawn : boolean (drawn in the last frame; false when out of view, hidden or not streamed in yet), nodes : integer (pieces of it drawn), levelsBehind : number (how many levels of detail the coarsest drawn piece is short of what the view wants; 0 = as detailed as it gets, each level is twice the voxel size), ready : boolean (drawn and levelsBehind under 1), framesAgo : integer (-1 = never drawn) &#125;. A new object starts drawn coarse and refines over frames: poll it, e.g. to wait until an object is at full detail before a screenshot.
+
 ## Properties
 
 ### boolean active {#boolean-active}

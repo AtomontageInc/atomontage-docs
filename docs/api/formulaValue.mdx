@@ -1,0 +1,33 @@
+---
+title: FormulaValue
+id: FormulaValue
+---
+`Client`
+`Server`
+
+## Metamethods
+
+### FormulaValue __add(FormulaValue a, number b) {#FormulaValue-add-FormulaValue-a-number-b}
+A stand-in for x, y, z (or a value made from them) while sh:Displace(fn), sh:Warp(fn), sh:Modify(fn) or Shape.Field records the function: arithmetic on it is recorded, not computed. It exists only during the call; kept and used later it raises.
+
+### FormulaValue __sub(FormulaValue a, number b) {#FormulaValue-sub-FormulaValue-a-number-b}
+Recorded subtraction.
+
+### FormulaValue __mul(FormulaValue a, number b) {#FormulaValue-mul-FormulaValue-a-number-b}
+Recorded multiplication.
+
+### FormulaValue __div(FormulaValue a, number b) {#FormulaValue-div-FormulaValue-a-number-b}
+Recorded division.
+
+### FormulaValue __mod(FormulaValue a, number b) {#FormulaValue-mod-FormulaValue-a-number-b}
+Recorded %, as smath.mod.
+
+### FormulaValue __pow(FormulaValue a, integer n) {#FormulaValue-pow-FormulaValue-a-integer-n}
+x ^ n with n a whole number 0 to 16.
+
+### FormulaValue __unm(FormulaValue a) {#FormulaValue-unm-FormulaValue-a}
+Recorded negation.
+
+### boolean __lt(FormulaValue a, number b) {#boolean-lt-FormulaValue-a-number-b}
+Raises: a formula cannot branch on a coordinate (also &lt;=, >, >=, and == between two stand-ins).
+

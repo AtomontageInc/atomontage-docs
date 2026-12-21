@@ -62,8 +62,19 @@ True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) 
 ### string sizingY {#string-sizingY}
 
 ### Vec2 pos {#Vec2-pos}
+Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
 
 ### string posType {#string-posType}
+Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+
+### Vec2 anchor {#Vec2-anchor}
+posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+
+### Vec2 pivot {#Vec2-pivot}
+posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+
+### boolean noInput {#boolean-noInput}
+The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 
 ### Vec2 sizePx {#Vec2-sizePx}
 
@@ -146,6 +157,9 @@ Whether the drag preview (picture or name plate) sits centred on the pointer whi
 ### boolean fontBold {#boolean-fontBold}
 
 ### string fontName {#string-fontName}
+
+### Asset|string font {#Assetstring-font}
+A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 
 ### Vec2 textAlign {#Vec2-textAlign}
 

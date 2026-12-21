@@ -11,6 +11,9 @@ id: ServerSceneSettings
 
 ### boolean enableLuaVoxelOpCallstack {#boolean-enableLuaVoxelOpCallstack}
 
+### boolean filteredRemovesAlone {#boolean-filteredRemovesAlone}
+If true, every remove with :MaxHardness, :MinHardness, :ForceMaterial or :IgnoreMaterial runs alone in its batch, as it did before they could share one (each is then a wave of its own on every tile it touches). Off by default.
+
 ### boolean logVoxelDataResourceFree {#boolean-logVoxelDataResourceFree}
 If true, logs begin, phase and end timing for each unused voxel data resource as it is freed. Off by default.
 

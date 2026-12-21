@@ -21,18 +21,11 @@ therefore GROWS WITH RESOLUTION while a raw pixelOffset does not - which is exac
 hand-tuned at one window size drift at another. The MUI/user scale deliberately does not appear:
 the engine divides it out and the layout multiplies it back, so it cancels exactly.
 
-### number widthPx TextWidth(string text, number? size, Asset? font) {#number-widthPx-TextWidth-string-text-number-size-Asset-font}
-Advance width of a string, in the units Text()'s pixelOffset takes. Glyph advances are baked at
-em 40 and drawn scaled by fs/40 without per-glyph rounding, so the width is simply the sum of the
-em ratios times the em size. Accurate to ~2% (CHAR_WIDTH_MUL is a baseline table, not measured).
-ONLY VALID FOR THE GAME FONT - Sui Generis Rg, which is what Text()/WriteToScreen always use
-(the engine hardcodes SetFontName("game") for screen labels). CHAR_WIDTH_MUL is that font's
-advanceWidth/unitsPerEm table and nothing else's, so this says nothing about a NewUI widget's
-label, which can be set to any other family - measure those with the widget's own sizePx.
-ASCII only: any byte outside the table falls back to the width of "?".
-With `font` (a FontFile asset, see Client:AddFont) it measures that font's real glyphs instead -
-the font Text() draws when given the same asset. Client only.
+### number widthPx TextWidth(string text, number? size, Asset|string? font) {#number-widthPx-TextWidth-string-text-number-size-Assetstring-font}
+Deprecated: use Client:MeasureText(text, TextFontSizePx(size), font), which this now only forwards to.
+Advance width of a string drawn by Text() at size index `size`, in the units Text()'s pixelOffset takes.
+Client only.
 
-### nil Text(string text, Vec2|Vec3 posPerc, Vec2? pivot, Vec2? pixelOffset, Vec4? color, number? size, Vec4? colorOutline, Asset? font) {#nil-Text-string-text-Vec2Vec3-posPerc-Vec2-pivot-Vec2-pixelOffset-Vec4-color-number-size-Vec4-colorOutline-Asset-font}
+### nil Text(string text, Vec2|Vec3 posPerc, Vec2? pivot, Vec2? pixelOffset, Vec4? color, number? size, Vec4? colorOutline, Asset|string? font) {#nil-Text-string-text-Vec2Vec3-posPerc-Vec2-pivot-Vec2-pixelOffset-Vec4-color-number-size-Vec4-colorOutline-Assetstring-font}
 draw text for one frame on client
 

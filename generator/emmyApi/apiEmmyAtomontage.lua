@@ -1109,6 +1109,7 @@ function AssetLink(asset) end
 --- @class Audio
 --- @field masterVolume number Audio volume in range 0 - 1.
 --- @field soundVolume number Audio volume in range 0 - 1.
+--- @field voiceVolume number Volume of the "voice" group (voice chat, voice lines), 0..1 (default 1). It replaces soundVolume for those sounds, so effects and voices are set apart; masterVolume still scales both.
 --- @field musicVolume number Audio volume in range 0 - 1.
 --- @field maxVoices integer Sounds that hold a real voice at once (default 64 desktop, 48 web, Android and iOS). Every playing sound is ranked by volume x distance falloff x priority each frame; the loudest get the voices, the rest play silently (virtual) and take a voice when they become loud enough. Sounds below -60 dB or beyond their maxDistance never hold one.
 --- @field soundMemoryBudget number Megabytes of decoded sounds kept in memory (default 256 desktop, 96 web, Android and iOS). Past it the least recently played sounds that nothing is playing are freed; they decode again when played. Files longer than 20 s stream instead of being decoded whole; the compressed copy they stream from counts.
@@ -1548,8 +1549,11 @@ function Box(pos, rot, size) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -1587,6 +1591,7 @@ function Box(pos, rot, size) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -1694,8 +1699,11 @@ function Button:WidgetByName(name) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -1733,6 +1741,7 @@ function Button:WidgetByName(name) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -1964,8 +1973,11 @@ function Cast:Rays(starts, rays) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -2003,6 +2015,7 @@ function Cast:Rays(starts, rays) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -2464,9 +2477,9 @@ function Client:SetIntersectionBox(centerWC, rot, sizeWC) end
 function Client:SetIntersectionSphere(posWC, radius) end
 
 --[[
-Writes text to the screen at pos; font = a FontFile Asset to draw with (see AddFont), nil = the screen-label font. Table form: WriteToScreen(text, pos, parms) where parms = { anchor=, color=, size=, time=, outlineColor=, outlineWidth=, font= (a FontFile Asset, see AddFont), ...any Label property }; extra keys (bevel, melt, glitch, bend/twist/wave, reveal*, pattern*, gradient, layers, ...) are forwarded to the label widget, so all text FX work. outlineWidth in px (default 3).
+Writes text to the screen at pos, bold. font = a FontFile Asset (see AddFont) or a font role: nil or "game" = the game's font (SetGameFont; Inter until a game sets one), "ui" = the editor font (Inter; editor tools use it, so a game's font never reaches them). Table form: WriteToScreen(text, pos, parms) where parms = { anchor=, color=, size=, time=, outlineColor=, outlineWidth=, font= (as above), fontBold= (default true), ...any Label property }; extra keys (bevel, melt, glitch, bend/twist/wave, reveal*, pattern*, gradient, layers, ...) are forwarded to the label widget, so all text FX work. outlineWidth in px (default 3).
 
-[View Documentation](https://docs.atomontage.com/api/Client#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth-Asset-font)
+[View Documentation](https://docs.atomontage.com/api/Client#nil-WriteToScreen-string-text-Vec2-pos-Vec2-anchor-Color-color-integer-size-Color-outlineColor-number-time-number-outlineWidth-Assetstring-font)
 ]]
 --- @param text string
 --- @param pos Vec2
@@ -2476,7 +2489,7 @@ Writes text to the screen at pos; font = a FontFile Asset to draw with (see AddF
 --- @param outlineColor Color?
 --- @param time number?
 --- @param outlineWidth number?
---- @param font Asset?
+--- @param font Asset|string?
 --- @return nil
 function Client:WriteToScreen(text, pos, anchor, color, size, outlineColor, time, outlineWidth, font) end
 
@@ -2499,15 +2512,26 @@ True once the font of this FontFile asset is baked and text draws with it (see A
 function Client:IsFontReady(font) end
 
 --[[
-Advance width in pixels of text drawn at em size emPx (TextFontSizePx(size) for Text()/WriteToScreen) in a FontFile asset's font, or the screen-label font when font is nil. With newlines the widest line counts. Measures with the default font while the font is not ready (IsFontReady).
+Advance width in pixels of text drawn at em size emPx (TextFontSizePx(size) for Text()/WriteToScreen) in font: a FontFile asset or a role as WriteToScreen takes it (nil = "game"); bold defaults to true, as screen text. With newlines the widest line counts. Measures with the default font while the font is not ready (IsFontReady).
 
-[View Documentation](https://docs.atomontage.com/api/Client#number-MeasureText-string-text-number-emPx-Asset-font)
+[View Documentation](https://docs.atomontage.com/api/Client#number-MeasureText-string-text-number-emPx-Assetstring-font-boolean-bold)
 ]]
 --- @param text string
 --- @param emPx number
---- @param font Asset?
+--- @param font Asset|string?
+--- @param bold boolean?
 --- @return number
-function Client:MeasureText(text, emPx, font) end
+function Client:MeasureText(text, emPx, font, bold) end
+
+--[[
+Sets this client's "game" font: the font of WriteToScreen/Text() without a font, and of widgets with fontName = "game". FontFile assets; boldFont is used where text is bold (screen text is), nil = font. SetGameFont() returns to Inter. Editor tools draw with "ui" and never change. Call it from your game's client script (Start), e.g. from serialized Asset("FontFile") fields; a Lua reset clears it.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetGameFont-Asset-font-Asset-boldFont)
+]]
+--- @param font Asset?
+--- @param boldFont Asset?
+--- @return nil
+function Client:SetGameFont(font, boldFont) end
 
 --- @return nil
 function Client:CloseApp() end
@@ -2801,6 +2825,51 @@ True where PasteClipboardImage can read the clipboard on request (desktop), fals
 ]]
 --- @return boolean
 function Client:CanReadClipboardImage() end
+
+--[[
+Captures this client's whole window as the player sees it, UI included, with the live camera, into <user data>/Sketches/<name>.png plus a <name>.json sidecar (camera position, rotation in degrees, vertical FOV, image size, opts.meta). Asynchronous: returns a capture id to poll with GetViewCapture, or nil while another capture is in flight. opts: name (file name without extension, default 'sketch <datetime>'), meta (a JSON string stored as the sidecar's meta), maxWidth/maxHeight (default 1600, downscaling only).
+
+[View Documentation](https://docs.atomontage.com/api/Client#number-CaptureView-table-opts)
+]]
+--- @param opts table?
+--- @return number?
+function Client:CaptureView(opts) end
+
+--[[
+Result of CaptureView: nil while it runs, then { path = png, json = sidecar } or { error = text }.
+
+[View Documentation](https://docs.atomontage.com/api/Client#table-GetViewCapture-number-id)
+]]
+--- @param id number
+--- @return table?
+function Client:GetViewCapture(id) end
+
+--[[
+Drops capture id if it has not finished: its frame is not taken or saved, and GetViewCapture(id) then answers { error = 'cancelled' }.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-CancelViewCapture-number-id)
+]]
+--- @param id number
+--- @return nil
+function Client:CancelViewCapture(id) end
+
+--[[
+Desktop: puts the PNG of finished capture id on the system clipboard as an image, so it pastes into other apps. Only that capture's own picture. False in a browser, for an unknown, unfinished or failed capture, or when the system refuses.
+
+[View Documentation](https://docs.atomontage.com/api/Client#boolean-CopyViewCapture-number-id)
+]]
+--- @param id number
+--- @return boolean
+function Client:CopyViewCapture(id) end
+
+--[[
+The F7 sketch overlay (Resources/UI/Sketch.lua) is up: keeps the SDK's 'Click to play' prompts closed (Input:GetHidePlayPrompt) so the sketch shows the world. Turn it off when the overlay closes.
+
+[View Documentation](https://docs.atomontage.com/api/Client#nil-SetDrawingOverlay-boolean-on)
+]]
+--- @param on boolean
+--- @return nil
+function Client:SetDrawingOverlay(on) end
 
 --[[
 Browser: true once after the page's paste event delivered an image or copied files (routed like a drop at the mouse), so the same Ctrl+V does not also paste copied objects. Always false on desktop.
@@ -3231,8 +3300,11 @@ function Color:Copy() end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -3270,6 +3342,7 @@ function Color:Copy() end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -3673,6 +3746,101 @@ function Filter(useStatic, useNotStatic) end
 `Client`
 `Server`
 
+[View Documentation](https://docs.atomontage.com/api/FormulaValue)
+]]
+--- @class FormulaValue
+--- @operator add(number):FormulaValue
+--- @operator sub(number):FormulaValue
+--- @operator mul(number):FormulaValue
+--- @operator div(number):FormulaValue
+--- @operator mod(number):FormulaValue
+--- @operator pow(integer):FormulaValue
+--- @operator unm(FormulaValue):FormulaValue
+FormulaValue = {}
+
+--[[
+A stand-in for x, y, z (or a value made from them) while sh:Displace(fn), sh:Warp(fn), sh:Modify(fn) or Shape.Field records the function: arithmetic on it is recorded, not computed. It exists only during the call; kept and used later it raises.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-add-FormulaValue-a-number-b)
+]]
+--- @param a FormulaValue
+--- @param b number
+--- @return FormulaValue
+function FormulaValue:__add(a, b) end
+
+--[[
+Recorded subtraction.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-sub-FormulaValue-a-number-b)
+]]
+--- @param a FormulaValue
+--- @param b number
+--- @return FormulaValue
+function FormulaValue:__sub(a, b) end
+
+--[[
+Recorded multiplication.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-mul-FormulaValue-a-number-b)
+]]
+--- @param a FormulaValue
+--- @param b number
+--- @return FormulaValue
+function FormulaValue:__mul(a, b) end
+
+--[[
+Recorded division.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-div-FormulaValue-a-number-b)
+]]
+--- @param a FormulaValue
+--- @param b number
+--- @return FormulaValue
+function FormulaValue:__div(a, b) end
+
+--[[
+Recorded %, as smath.mod.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-mod-FormulaValue-a-number-b)
+]]
+--- @param a FormulaValue
+--- @param b number
+--- @return FormulaValue
+function FormulaValue:__mod(a, b) end
+
+--[[
+x ^ n with n a whole number 0 to 16.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-pow-FormulaValue-a-integer-n)
+]]
+--- @param a FormulaValue
+--- @param n integer
+--- @return FormulaValue
+function FormulaValue:__pow(a, n) end
+
+--[[
+Recorded negation.
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#FormulaValue-unm-FormulaValue-a)
+]]
+--- @param a FormulaValue
+--- @return FormulaValue
+function FormulaValue:__unm(a) end
+
+--[[
+Raises: a formula cannot branch on a coordinate (also <=, >, >=, and == between two stand-ins).
+
+[View Documentation](https://docs.atomontage.com/api/FormulaValue#boolean-lt-FormulaValue-a-number-b)
+]]
+--- @param a FormulaValue
+--- @param b number
+--- @return boolean
+function FormulaValue:__lt(a, b) end
+
+--[[
+`Client`
+`Server`
+
 [View Documentation](https://docs.atomontage.com/api/Gamepad)
 ]]
 --- @class Gamepad
@@ -3861,29 +4029,23 @@ the engine divides it out and the layout multiplies it back, so it cancels exact
 function TextFontSizePx(size) end
 
 --[[
-Advance width of a string, in the units Text()'s pixelOffset takes. Glyph advances are baked at
-em 40 and drawn scaled by fs/40 without per-glyph rounding, so the width is simply the sum of the
-em ratios times the em size. Accurate to ~2% (CHAR_WIDTH_MUL is a baseline table, not measured).
-ONLY VALID FOR THE GAME FONT - Sui Generis Rg, which is what Text()/WriteToScreen always use
-(the engine hardcodes SetFontName("game") for screen labels). CHAR_WIDTH_MUL is that font's
-advanceWidth/unitsPerEm table and nothing else's, so this says nothing about a NewUI widget's
-label, which can be set to any other family - measure those with the widget's own sizePx.
-ASCII only: any byte outside the table falls back to the width of "?".
-With `font` (a FontFile asset, see Client:AddFont) it measures that font's real glyphs instead -
-the font Text() draws when given the same asset. Client only.
+Deprecated: use Client:MeasureText(text, TextFontSizePx(size), font), which this now only forwards to.
+Advance width of a string drawn by Text() at size index `size`, in the units Text()'s pixelOffset takes.
+Client only.
 
-[View Documentation](https://docs.atomontage.com/api/Global#number-widthPx-TextWidth-string-text-number-size-Asset-font)
+[View Documentation](https://docs.atomontage.com/api/Global#number-widthPx-TextWidth-string-text-number-size-Assetstring-font)
 ]]
+--- @deprecated
 --- @param text string
 --- @param size number?
---- @param font Asset?
+--- @param font Asset|string?
 --- @return number widthPx
 function TextWidth(text, size, font) end
 
 --[[
 draw text for one frame on client
 
-[View Documentation](https://docs.atomontage.com/api/Global#nil-Text-string-text-Vec2Vec3-posPerc-Vec2-pivot-Vec2-pixelOffset-Vec4-color-number-size-Vec4-colorOutline-Asset-font)
+[View Documentation](https://docs.atomontage.com/api/Global#nil-Text-string-text-Vec2Vec3-posPerc-Vec2-pivot-Vec2-pixelOffset-Vec4-color-number-size-Vec4-colorOutline-Assetstring-font)
 ]]
 --- @param text string
 --- @param posPerc Vec2|Vec3
@@ -3892,7 +4054,7 @@ draw text for one frame on client
 --- @param color Vec4?
 --- @param size number?
 --- @param colorOutline Vec4?
---- @param font Asset?
+--- @param font Asset|string?
 --- @return nil
 function Text(text, posPerc, pivot, pixelOffset, color, size, colorOutline, font) end
 
@@ -3927,8 +4089,11 @@ function Text(text, posPerc, pivot, pixelOffset, color, size, colorOutline, font
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -3966,6 +4131,7 @@ function Text(text, posPerc, pivot, pixelOffset, color, size, colorOutline, font
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -4083,8 +4249,11 @@ function Graph:ClearThresholds() end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -4122,6 +4291,7 @@ function Graph:ClearThresholds() end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -4575,8 +4745,11 @@ function Input:GetActiveGamepad() end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -4614,6 +4787,7 @@ function Input:GetActiveGamepad() end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -4934,8 +5108,11 @@ function Interp:Copy() end
 --- @field sizing string Write-only shorthand for sizingX/Y: '%', 'px', 'bc', 'r', or two values like 'px, %'.
 --- @field sizingX string Horizontal sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
 --- @field sizingY string Vertical sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
---- @field pos Vec2 Widget position.
---- @field posType string Position mode: 'fixed', '%', or 'inline'.
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly) Computed rendered size in screen pixels (post-layout, pixel-snapped). size/sizing are the inputs; this is what layout produced. Reflects the last layout pass - reads 0 before a new widget's first layout.
 --- @field posPx Vec2 (readonly) Computed ABSOLUTE screen position of the top-left corner in pixels (same space as Client:GetWindowSize and mouse coords). Reflects the last layout pass.
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -4973,6 +5150,7 @@ function Interp:Copy() end
 --- @field fontSize number Font size override; 0 = use theme default.
 --- @field fontBold boolean If true, use bold font.
 --- @field fontName string Font face name override.
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2 Text alignment: x 0=left 0.5=center 1=right, y 0=top 0.5=center 1=bottom.
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean Draw a coloured outline behind this widget's text (one edge-biased MTSDF pass, not shifted copies). Default false.
@@ -5318,8 +5496,11 @@ function Joint:Rebind() end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -5357,6 +5538,7 @@ function Joint:Rebind() end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -5977,6 +6159,7 @@ function Material:SetProperty(name, value) end
 --- @field onePerObject boolean (readonly)
 --- @field resourceUsageMode ResourceUsage
 --- @field topology PrimitiveTopology
+--- @field lineWidth number Width of the lines of a Lines or LineStrip mesh, in screen pixels: as thick at any distance from the camera, with edges smoothed over about a pixel, and nothing to redo when the camera moves. 1 (the default) draws plain 1-pixel lines; 1 or more, an error otherwise. Wider lines take the material 'vertex-color', 'vertex-color-solid' or 'vertex-color-xray' (AE:GetBuiltinMaterial); with another material they stay 1 pixel wide and a warning is logged. A new width takes effect on the next frame without rebuilding the mesh. Not saved with the scene.
 --- @field vertexCount integer
 --- @field indexCount integer
 --- @field material Material
@@ -6940,8 +7123,11 @@ Overlap = {}
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -6979,6 +7165,7 @@ Overlap = {}
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -7724,6 +7911,14 @@ function Polygon() end
 --- @param points Vec3[]
 --- @return nil
 function Polygon:SetPoints(points) end
+
+--[[
+As Shape:GetAABounds.
+
+[View Documentation](https://docs.atomontage.com/api/Polygon#Vec3-center-Vec3-size-GetAABounds)
+]]
+--- @return Vec3? center, Vec3? size
+function Polygon:GetAABounds() end
 
 --- @param p Vec3
 --- @return nil
@@ -9058,8 +9253,11 @@ function ScriptInstance:RPC(funcName, ...) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -9097,6 +9295,7 @@ function ScriptInstance:RPC(funcName, ...) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -9198,8 +9397,11 @@ function Selectbox:WidgetByName(name) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -9237,6 +9439,7 @@ function Selectbox:WidgetByName(name) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -9689,6 +9892,7 @@ function ServerObject(idStr, name) end
 --- @class ServerSceneSettings
 --- @field voxelCacheWarningCount integer
 --- @field enableLuaVoxelOpCallstack boolean
+--- @field filteredRemovesAlone boolean If true, every remove with :MaxHardness, :MinHardness, :ForceMaterial or :IgnoreMaterial runs alone in its batch, as it did before they could share one (each is then a wave of its own on every tile it touches). Off by default.
 --- @field logVoxelDataResourceFree boolean If true, logs begin, phase and end timing for each unused voxel data resource as it is freed. Off by default.
 --- @field enableVoxelOpBoundsDraw boolean
 --- @field voxelOpBoundsDrawDuration number
@@ -9722,6 +9926,52 @@ All shapes inherit from this class. It is not meant to be instantiated directly.
 ]]
 --- @class Shape
 Shape = {}
+
+--[[
+The box around the shape, axis-aligned in the world, in metres: its centre and size, the bounds an op with this shape works in (a Polyhedron's from its faces, a Composite's from its parts). nil, nil for a shape that has none. Computed at each call: a few microseconds for a Polyhedron of a dozen planes, more for a big Composite.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Vec3-center-Vec3-size-GetAABounds)
+]]
+--- @return Vec3? center, Vec3? size
+function Shape:GetAABounds() end
+
+--[[
+Metres from pos to the shape's surface, negative inside; world metres, server and client, the shape (and its parts) as they are at the call, nothing built. Never more than the true distance: exact for a single primitive and outside a plain Union, it can read less after :Displace, :Twist, :Taper, :Warp, :Modify, in a Shape.Field, after a Subtract, an Intersect or a smooth blend; the sign is always exact. Every call copies and compiles the shape first: about 3 us a call for a Composite of 6 parts and 330 us for one of 300, against 0.4 and 2.7 us a point in :Distances (measured): for more than a point or two use :Distances.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#number-Distance-Vec3-pos)
+]]
+--- @param pos Vec3
+--- @return number
+function Shape:Distance(pos) end
+
+--[[
+Shape:Distance at every point, the same values, the shape set up once for the whole list.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#number-Distances-Vec3-points)
+]]
+--- @param points Vec3[]
+--- @return number[]
+function Shape:Distances(points) end
+
+--[[
+The first point where the segment from start to start + ray (the direction times the length, as Cast:Ray takes it) meets the shape, without building it: a table { pos = Vec3, normal = Vec3 (outward), distance = metres from start } (the field names of Cast:Ray's Hit), or false when it misses. A start inside the shape is a hit at start with distance 0. The ray is clipped to the shape's bounds, then steps by the distance; where that reads below 1 mm (near a displaced or warped surface it can read several times less than the true distance) it goes on in steps of at least 0.25 mm until a point reads inside, so a hit is a real crossing and pos is the last point before it that reads outside, within 0.07 mm of it along the ray. A ray that only passes near the surface goes on and can hit later or miss; a part of the shape thinner than 0.25 mm along the ray can be stepped over. After 1024 steps it stops and reports the last point it reached outside the shape as the hit (a ray grazing a face over a long way, about its length / its height above the face, or running within a few mm of a steep displaced surface for a quarter of a metre or more). Every call copies and compiles the shape first: about 4 us a ray for a Composite of 6 parts, 1.8 us in :Rays (8 and 5 us :Displace-d; measured), more for a big Composite: for many rays use :Rays.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#tableboolean-Ray-Vec3-start-Vec3-ray)
+]]
+--- @param start Vec3
+--- @param ray Vec3
+--- @return table|boolean
+function Shape:Ray(start, ray) end
+
+--[[
+Shape:Ray for every start, the shape set up once; rays is one Vec3 for all starts or a list as long as starts, as Cast:Rays takes them. An array as long as starts of Shape:Ray's results, false for a miss.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#table-Rays-Vec3-starts-Vec3Vec3-rays)
+]]
+--- @param starts Vec3[]
+--- @param rays Vec3|Vec3[]
+--- @return table[]
+function Shape:Rays(starts, rays) end
 
 --[[
 One shape made of all the given shapes. The parts stay live: change one and run the op again, and the op uses the new values.
@@ -9799,14 +10049,37 @@ A hollow skin around this shape's surface, thickness metres to either side of it
 function Shape:Shell(thickness) end
 
 --[[
-This shape's surface moved by amplitude metres times the noise: out where the noise is positive, in where it is negative (a negative amplitude the other way round). noise is a Noise or its description table (the fields of Noise{ ... }): perlin and value noise, cellular with result = "distance" or "edge", any fractal, a frequency per axis, clamp. Cellular result = "cell" (it jumps) and warp (no bound on its slope) raise. Cellular values run from -1 to about 0.3, so a positive amplitude cuts in (pits at the cell points with "distance", grooves along the borders with "edge"), a negative one raises, and the whole surface shifts by about half the amplitude. A rougher noise (amplitude x frequency large, ridged or billow, a narrow clamp) makes the op slower. Octaves shorter than two of the target's voxels are left out: they would only alias. :Displace evaluates in float, Noise:Get in double: at the same point the two may differ in the last digits. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. Not on Polygon.
+This shape's surface moved by amplitude metres times the noise: out where the noise is positive, in where it is negative (a negative amplitude the other way round). noise is a Noise or its description table (the fields of Noise{ ... }): perlin and value noise, cellular with result = "distance" or "edge", any fractal, a frequency per axis, clamp. Cellular result = "cell" (it jumps) and warp (no bound on its slope) raise. Cellular values run from -1 to about 0.3, so a positive amplitude cuts in (pits at the cell points with "distance", grooves along the borders with "edge"), a negative one raises, and the whole surface shifts by about half the amplitude. A rougher noise (amplitude x frequency large, ridged or billow, a narrow clamp) makes the op slower. Octaves shorter than two of the target's voxels are left out: they would only alias. :Displace evaluates in float, Noise:Get in double: at the same point the two may differ in the last digits. The noise is fixed to the frame the shape is given in: the result's pos/rot carry it along, a :Scale on the result stretches noise and amplitude with it. noise can also be a function(x, y, z) returning a value (clamped to -1..1; the surface moves out by amplitude times it), recorded ONCE on stand-in values into native code, so no Lua runs per voxel: sh:Displace(function(x, y, z) return smath.sin(x * 21 + smath.sin(z * 3)) end, 0.02) ripples. It may use arithmetic, math's sin, cos, abs, min, max, sqrt, floor, ceil and atan, smath (clamp, mix, smoothstep, length, tri, fract, mod) and Noise:Get, never a branch on a coordinate (if, <, ==, and, or: choose with smath.min, max, clamp, smoothstep, mix); it is run again on numbers at 16 points to check the recording, and raises naming what went wrong. x, y, z are metres in the frame the shape is given in (the world, for a shape built there). The engine bounds how fast the value changes (the op slows as that grows); where it cannot (smath.atan about its axis, a division by something that reaches 0, floor, fract, mod) it raises and asks for opts.maxSlope = the largest change of the value per metre near the surface (its Lipschitz constant), which a sampled check tests against gross mistakes only: a slope stated too low leaves holes. Not on Polygon.
 
-[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Displace-Noisetable-noise-number-amplitude)
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Displace-Noisetablefun-noise-number-amplitude-table-opts)
 ]]
---- @param noise Noise|table
+--- @param noise Noise|table|fun
 --- @param amplitude number
+--- @param opts table?
 --- @return Composite
-function Shape:Displace(noise, amplitude) end
+function Shape:Displace(noise, amplitude, opts) end
+
+--[[
+This shape read somewhere else: fn(x, y, z) gets a point of the result and returns the point of this shape read there (x2, y2, z2), as :Twist turns a point back, so to move the shape by +1 in x it returns x - 1, y, z. Nothing is written outside bounds' axis-aligned box (its box when the op runs; a part may move). The function is recorded once on stand-in values, with the rules of :Displace(fn) (arithmetic, smath, Noise:Get; no branches), and checked on numbers at 16 points. The engine bounds how much the function stretches a distance inside the box, and the op slows as that bound grows; where it cannot (a bend's smath.atan about its axis inside the box) it raises and asks for opts.maxStretch = the largest stretch near the surface (the function's Lipschitz constant), checked by sampling against gross mistakes only: a stretch stated too low leaves holes. Colours and materials follow the point read. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Warp-fun-fn-Shape-bounds-table-opts)
+]]
+--- @param fn fun()
+--- @param bounds Shape
+--- @param opts table?
+--- @return Composite
+function Shape:Warp(fn, bounds, opts) end
+
+--[[
+This shape's distance changed by a formula: fn(d, x, y, z) gets the shape's own distance d at the point (metres, negative inside) and the point, and returns the new distance. A shell: sh:Modify(function(d) return smath.abs(d) - 0.02 end, sh:Round(0.02)); ripples, as :Displace: function(d, x, y, z) return d - 0.03 * math.sin(y * 30) end; a hole along y: function(d, x, y, z) return math.max(d, 0.2 - smath.length(x, z)) end. Nothing is written outside bounds' axis-aligned box (its box when the op runs), and fn is only read inside it: give a shape whose box holds the result (the shape itself when nothing moves out, grown with :Round(r) when the surface moves out by up to r). The value need not be a true distance: the engine divides it by a bound on how fast it changes per metre, d counted as changing by 1 a metre (a shell or a hole: 1; a ripple of amplitude a and frequency w: about 1 + a w), and the op slows as that bound grows. Where the engine finds none (as :Displace(fn): smath.atan about its axis, a division by something that reaches 0, floor, fract, mod) it raises and asks for opts.maxSlope = n, checked by sampling against gross mistakes only: a slope stated too low leaves holes. The function is recorded once on stand-in values, with the rules of :Displace(fn) (arithmetic, math, smath, Noise:Get; no branch on d or a coordinate), and checked on numbers, with the shape's real distances, at 16 points. Colours and materials are the shape's. Not on Polygon.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Modify-fun-fn-Shape-bounds-table-opts)
+]]
+--- @param fn fun()
+--- @param bounds Shape
+--- @param opts table?
+--- @return Composite
+function Shape:Modify(fn, bounds, opts) end
 
 --[[
 This shape scaled about the centre of its bounds; a Vec3 scales each axis (a scaled Sphere is an ellipsoid). Not on Polygon.
@@ -9980,6 +10253,17 @@ A curved tube with round ends: the circular arc from a through b to c (a handle:
 function Shape:Arc(a, b, c, tubeRadius) end
 
 --[[
+A solid made by a formula alone: fn(x, y, z) returns a value, negative inside (about metres), read only inside bounds' axis-aligned box, which also cuts the solid. A gyroid lattice: Shape.Field(Box(c, Vec3(2)), function(x, y, z) local k = 12 return smath.abs(math.sin(x * k) * math.cos(y * k) + math.sin(y * k) * math.cos(z * k) + math.sin(z * k) * math.cos(x * k)) - 0.3 end); caves: 0.2 - noise:Get(x, y, z); terrain with overhangs: y - h + a * noise:Get(x, y, z). The rules of sh:Modify without a shape: the value need not be a true distance, the engine divides it by a bound on how fast it changes per metre (opts.maxSlope = n where it finds none), and a steeper field makes the op slower. Colours and materials: what is set on the result (:Color, :Material) or the op's.
+
+[View Documentation](https://docs.atomontage.com/api/Shape#Composite-Field-Shape-bounds-fun-fn-table-opts)
+]]
+--- @param bounds Shape
+--- @param fn fun()
+--- @param opts table?
+--- @return Composite
+function Shape:Field(bounds, fn, opts) end
+
+--[[
 A turned shape (a vase, a baluster, a bottle, a wheel): the profile turned about the local +Y axis through pos. Each point is Vec2(distance from the axis, height); none below 0. The profile is a closed outline (the last point joins the first; points on the axis close it along the axis: Shape.Revolve(pos, rot, { Vec2(0, 0), Vec2(0.2, 0), Vec2(0.28, 0.3), Vec2(0.12, 0.55), Vec2(0, 0.55) })), or with opts.thickness an open line drawn that thick (a bowl's wall). opts.smooth = true runs a spline through the points (a point on the axis stays a corner; where the spline would cross the axis it is put on it). Exact, so :Round and :Shell work on it. At most 4096 points.
 
 [View Documentation](https://docs.atomontage.com/api/Shape#Composite-Revolve-Vec3-pos-Quat-rot-Vec2-profile-table-opts)
@@ -10014,6 +10298,186 @@ Terrain from a grid of heights: { origin = Vec3 (the grid's corner, default 0), 
 function Shape:Heightfield(t) end
 
 --[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/Sketch)
+]]
+--- @class Sketch
+--- @field type string (readonly) Widget type name (e.g. 'Button', 'Panel').
+--- @field id integer (readonly) Unique widget ID.
+--- @field isDestroyed boolean (readonly) True if the widget has been destroyed. Safe to read on a dead widget (every other property throws).
+--- @field parent Widget (readonly) Parent widget, or nil if at root.
+--- @field window Window (readonly) Owning Window widget.
+--- @field children table (readonly) Array of child widgets.
+--- @field childCount integer (readonly) Number of direct children.
+--- @field hasChildren boolean (readonly) True if the widget has any children.
+--- @field next Widget (readonly) Next sibling widget.
+--- @field prev Widget (readonly) Previous sibling widget.
+--- @field isWindow boolean (readonly) True if this widget is a Window.
+--- @field isContainer boolean (readonly) True if this widget is a container (Panel/Window).
+--- @field isSelected boolean (readonly) True if this widget is currently selected in the editor.
+--- @field hasFocusWithin boolean (readonly) True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+--- @field name string Widget name, used for lookup via WidgetByName.
+--- @field tooltip string Tooltip text shown after hovering for one second. Empty string disables the tooltip.
+--- @field tooltipTitle string Optional tooltip title line, shown bold and slightly larger above the tooltip text (which renders gray when a title is set).
+--- @field visible boolean Whether the widget is visible.
+--- @field enabled boolean Whether the widget is interactive.
+--- @field size Vec2 Widget size in current sizing units.
+--- @field sizing string Write-only shorthand for sizingX/Y: '%', 'px', 'bc', 'r', or two values like 'px, %'.
+--- @field sizingX string Horizontal sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
+--- @field sizingY string Vertical sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
+--- @field sizePx Vec2 (readonly) Computed rendered size in screen pixels (post-layout, pixel-snapped). size/sizing are the inputs; this is what layout produced. Reflects the last layout pass - reads 0 before a new widget's first layout.
+--- @field posPx Vec2 (readonly) Computed ABSOLUTE screen position of the top-left corner in pixels (same space as Client:GetWindowSize and mouse coords). Reflects the last layout pass.
+--- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+--- @field overflow string Overflow mode: 'Hidden' (default, children past the row edge are clipped) or 'Wrap' (children flow-wrap to the next line, CSS flex-wrap).
+--- @field endLine boolean If true, forces a line break after this widget in flow layout.
+--- @field siblingIndex integer Zero-based index among siblings; assign to reorder.
+--- @field padding Vec2 Inner padding between border and children.
+--- @field paddingMode string Padding inheritance: 'Default', 'Inherit', 'Override'.
+--- @field rounding number Corner rounding radius.
+--- @field roundingMode string Rounding inheritance: 'Default', 'Inherit', 'Override'.
+--- @field cornerShape string Corner CURVE, independent of its size - CSS `corner-shape`. `rounding` sets how big a corner is, this sets which curve fills it, and like CSS it does nothing when rounding is 0. Values: 'round' (default, a circular arc), 'squircle' (iOS-style, curvature-continuous - no visible seam where the straight edge meets the arc), 'bevel' (straight cut), 'scoop'/'notch' (concave), 'square', or superellipse(k) / a bare number (k=1 round, 2 squircle, 0 bevel, <0 concave; the exponent is 2^k). Accepts 1-4 values like border-radius: one for all, or 'TL TR BR BL' clockwise. Reads back canonicalised. Squircles pay off at LARGE radii - on a 4px button corner the difference is invisible, and rounding=1000 only gives a true circle at 'round'.
+--- @field roundCorners integer Bitmask of which corners round when rounding>0: TL=1, TR=2, BR=4, BL=8 (default 15=all, 0=none). Combine for sides: left=9, right=6, top=3, bottom=12. On/off only — every rounded corner shares the same radius (no per-corner radius). For segmented controls / grouped buttons / flat-edge cards.
+--- @field glyphFade boolean If false, this widget's icon/glyph colour changes are instant (no hover/state fade). Default true. Set false on dense list/tree rows to avoid fade lag while scrubbing.
+--- @field margin Vec2 Outer margin around this widget.
+--- @field marginMode string Margin inheritance: 'Default', 'Inherit', 'Override'.
+--- @field gap Vec2 Spacing inserted between this widget's children (x = between siblings in a line, y = between lines). Accounts for % sizing.
+--- @field translate Vec2 Paint-time offset applied to this widget and its whole subtree, in LOGICAL units like pos/size/margin (so an animation travels the same proportion at any UI Scale). Does NOT affect layout: nothing reflows, siblings do not move, and sizePx/posPx are unchanged - use it for animation, and pos/margin for placement. Clicks follow the offset. Default (0,0).
+--- @field scale Vec2 Paint-time scale of this widget and its whole subtree, pivoting on transformOrigin. Does NOT affect layout (see translate). Text is MTSDF so it stays sharp at any scale. Clicks follow the scale. Default (1,1).
+--- @field rotation number Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+--- @field transformOrigin Vec2 Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+--- @field scaleOrigin Vec2 Deprecated: use transformOrigin. The same value under its old name, kept so existing scripts run.
+--- @field opacity number 0..1 paint-time opacity for this widget and its whole subtree, multiplied into every colour at composite time. Inherits multiplicatively through nested widgets. Default 1.
+--- @field alignItems string Cross-axis alignment of children (flexbox align-items): 'start'|'center'|'end'|'stretch'. Default 'start'.
+--- @field alignSelf string This child's own cross-axis override (flexbox align-self): 'auto'|'start'|'center'|'end'|'stretch'. Default 'auto' = use parent's alignItems.
+--- @field justifyContent string Main-axis distribution of children (flexbox justify-content): 'start'|'center'|'end'|'space-between'|'space-around'. Default 'start'.
+--- @field mp Vec2 Write-only: sets both margin and padding to the same value.
+--- @field bgFrame boolean Whether to draw the background frame.
+--- @field cursor string Runtime mouse cursor override: 'auto' (widget default), 'ew-resize', or 'ns-resize'. Kept while the widget is pressed, including outside its bounds.
+--- @field dragHighlight boolean Whether the engine paints its built-in drag-over highlight on this widget (a halo just outside the rect, in the config hover color, as thick as the widget's resolved rounding). Default true. Set false on a drop target that styles its own drop state, so the two do not stack into what looks like a rendering artifact.
+--- @field dragPreviewCentered boolean Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+--- @field bgColor Color Background color.
+--- @field borderColor Color Border color. Decides whether an outline is drawn at all; borderWidth only sets how thick.
+--- @field borderWidth number Outline thickness in UI units (default 1). Drawn INWARD from the widget's edge like a CSS border, so it never changes layout or the widget's size, and it does NOT inset children - add padding if you want clearance. The inner corner radius is the outer radius minus this width, floored at 0 (CSS's rule). Floored at one physical pixel so a hairline never fades out at a low UI scale; 0 = no outline.
+--- @field textColor Color Text color.
+--- @field fontSize number Font size override; 0 = use theme default.
+--- @field fontBold boolean If true, use bold font (the game font's bold one for "game").
+--- @field fontName string Font role: "" or "ui" = the editor font (Inter), "game" = the font the game chose (Client:SetGameFont; Inter until then).
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
+--- @field textAlign Vec2 Text alignment: x 0=left 0.5=center 1=right, y 0=top 0.5=center 1=bottom.
+--- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+--- @field outline boolean Draw a coloured outline behind this widget's text (one edge-biased MTSDF pass, not shifted copies). Default false.
+--- @field outlineColor Color Outline colour. Default black.
+--- @field outlineWidth number Outline thickness in SCREEN pixels (not logical units - don't divide by UI Scale). Default 2; capped at half the font's SDF range. A content-sized widget grows by the outline's (and shadow's) reach, so it is never clipped.
+--- @field outline2Color Color Colour of the optional second, outer outline ring. Default black.
+--- @field outline2Width number Width of the second (outer) outline ring in screen px; 0 = no second ring (default). Drawn behind the first, so make it wider than outlineWidth for a double-outline look.
+--- @field effectOutline boolean If true, the `fx` domain-warp and reveal effects are applied to the shadow and outline passes as well, so the whole glyph warps together instead of the fill sliding off a static outline. Shape/shading (cornerRound, bevel) and pattern stay fill-only. Default false.
+--- @field shadow boolean Draw a soft drop shadow behind this widget's text. Default false.
+--- @field shadowColor Color Shadow colour. Default black at ~63% alpha.
+--- @field shadowOffset Vec2 Shadow offset in SCREEN pixels (not logical units). Default (2,2).
+--- @field shadowSoftness number Shadow fade reach in SCREEN pixels outside the glyph edge. Default 2; 0 = a hard offset copy.
+--- @field weight number Fill edge dilation in SCREEN pixels: positive = bolder, negative = thinner. Default 0. Faux-bold/thin without swapping the font face.
+--- @field fx table Grouped niche MTSDF text effects (write-only; unlisted keys reset to default, so `fx = {...}` sets the complete warp state; nil clears all). Fields, all 0..1 unless noted: cornerRound, bevel, bevelLight (light azimuth 0..2pi), melt, glitch, bend, twist, wave, hollow; reveal = { amount, mask='noise'|'linear'|'radial', param, edge }; pattern = { kind='halftone'|'dither'|'contour', scale, angle }. See the FX Playground editor tool.
+--- @field fill table Write-only 2-color fill gradient: { top=Color, bottom=Color, along='y'|'x' }.
+--- @field layers table Array of stacked text layers, each { d=dilate, soft=glow, hollow=hollowness (0 solid..1 thin tube), off=Vec2 shadow offset, color=, colorBottom=, along='y'|'x' }. When set, the layer stack REPLACES the base fill/outline/shadow.
+--- @field pixelSnap boolean Whether this widget's layout is snapped to whole pixels. Default true; set false on smoothly animated widgets so sub-pixel motion doesn't jitter.
+--- @field ellipsis boolean Truncate overflowing single-line text with '…': whole characters go from the end and the '…' follows the last one kept, styled like the text. Not while a caret shows (an Inputbox being edited scrolls instead). Hovering truncated text shows it whole in a tooltip, unless the widget has a tooltip of its own. Default true; false lets the text overflow freely.
+--- @field truncated boolean (readonly) True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+--- @field intVar integer General-purpose integer tag for Lua use.
+--- @field showNoValue boolean If true, the widget displays an indeterminate / no-value state.
+--- @field onHoverEx fun(widget:Widget, ...) Lua function called when the mouse enters the widget. Receives the widget and event-specific arguments.
+--- @field onHoverEndEx fun(widget:Widget, ...) Lua function called when the mouse leaves the widget. Receives the widget and event-specific arguments.
+--- @field onFocusEx fun(widget:Widget, ...) Lua function called when the widget gains keyboard focus. Receives the widget and event-specific arguments.
+--- @field onFocusEndEx fun(widget:Widget, ...) Lua function called when the widget loses keyboard focus. Receives the widget and event-specific arguments.
+--- @field onPressStartEx fun(widget:Widget, ...) Lua function called when a press begins. Receives the widget and event-specific arguments.
+--- @field onPressCancelEx fun(widget:Widget, ...) Lua function called when a press is canceled. Receives the widget and event-specific arguments.
+--- @field onPressEx fun(widget:Widget, ...) Lua function called when the widget is clicked. Receives the widget and event-specific arguments.
+--- @field onRightPressEx fun(widget:Widget, ...) Lua function called when the widget is right-clicked. Receives the widget and event-specific arguments.
+--- @field onAuxPressEx fun(widget:Widget, button:integer, pos:Vec2) Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+--- @field onMouseMoveEx fun(widget:Widget, ...) Lua function called when the mouse moves over the widget while pressed. Receives the widget and event-specific arguments.
+--- @field onKeyDownEx fun(widget:Widget, key:string):boolean? Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+--- @field onKeyUpEx fun(widget:Widget, key:string):boolean? Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+--- @field onMouseWheelEx fun(widget:Widget, delta:number, precise:boolean):boolean? Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+--- @field onValueChangeEx fun(widget:Widget, ...) Lua function called when the widget's value changes via user interaction. Receives the widget and event-specific arguments.
+--- @field onValueCommitEx fun(widget:Widget, value:any, oldValue:any) Lua function called once when an edit gesture finishes (scrub released, typed edit confirmed) and the value differs from the gesture start. Receives the widget, the committed value and the value from before the gesture — e.g. for one-step undo.
+--- @field onDragStartEx fun(widget:Widget):any Lua function called when a drag operation starts on this widget. Return the drag payload (Object, ServerObject, string, ...) to start a drag, plus optionally a second return value with a table of payloads; return nil to not start one.
+--- @field onDragOverEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean? Lua function called when another widget is dragged over this one. var/varList = the dragged payload(s), pos = position within the widget (0..1). Return false to reject the drop; anything else accepts.
+--- @field onDragLeaveEx fun(widget:Widget) Lua function called when a dragged widget leaves this one.
+--- @field onDragEndEx fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean? Lua function called when a drag is dropped on this widget (only if onDragOverEx accepted). var/varList = the dropped payload(s), pos = position within the widget (0..1). Return false to reject the drop.
+--- @field onDragSessionEx fun(widget:Widget, active:boolean, var:any, varList:table) Lua function called on every drop target (any widget with onDragOver wired) when a drag STARTS anywhere (active=true) and when it ends (active=false) - unlike onDragOver, which only fires once the cursor is already over this widget. Use it to show the widget as an available target for a payload it would accept: test var the same way onDragOverEx does. Fires on every exit path, including a cancelled drag, so the 'available' look always gets cleared.
+--- @field onPress string Name of the window-script function called when the widget is clicked (use onPressEx to assign a Lua function directly).
+--- @field onPressStart string Name of the window-script function called when a press begins.
+--- @field onPressCancel string Name of the window-script function called when a press is canceled.
+--- @field onMouseMove string Name of the window-script function called when the mouse moves over the widget while pressed.
+--- @field onHover string Name of the window-script function called when the mouse enters the widget.
+--- @field onHoverEnd string Name of the window-script function called when the mouse leaves the widget.
+--- @field onFocus string Name of the window-script function called when the widget gains keyboard focus.
+--- @field onFocusEnd string Name of the window-script function called when the widget loses keyboard focus.
+--- @field onKeyDown string Name of the window-script function called on key-down while the widget or one of its children is focused (bubbles like onKeyDownEx). Receives (widget, key), the key name spelled as in Input:KeyDown; returning true marks the key handled (stops bubbling and the editor shortcut on that key).
+--- @field onKeyUp string Name of the window-script function called on key-up while the widget or one of its children is focused (bubbles like onKeyUpEx). Receives (widget, key), the key name spelled as in Input:KeyDown; returning true marks the key handled.
+--- @field onValueChange string Name of the window-script function called when the widget's value changes via user interaction.
+--- @field onValueCommit string Name of the window-script function called once when an edit gesture finishes with a changed value (see onValueCommitEx). Receives (widget, value, oldValue).
+--- @field onDragStart string Name of the window-script function called when a drag operation starts on this widget.
+--- @field onDragOver string Name of the window-script function called when another widget is dragged over this one.
+--- @field onDragLeave string Name of the window-script function called when a dragged widget leaves this one.
+--- @field onDragEnd string Name of the window-script function called when a drag operation ends.
+--- @field tool string 'pen' (freehand) or 'arrow' (press at the tail, release at the head). Applies to the next stroke.
+--- @field strokeCount integer Finished strokes (read only). At most 60; further presses draw nothing.
+--- @field drawing boolean A stroke is under the pointer right now (read only).
+--- @field locked boolean Frozen while a picture of it is being taken: setting it ends the stroke under the pointer (kept), and until it is cleared presses draw nothing and Undo/Clear do nothing.
+--- @field inkWidth number Ink width in UI units (1..40, default 4). A dark outline is drawn around it.
+--- @field inkColor Color Ink colour (default a bright yellow).
+Sketch = {}
+
+--[[
+Sets widget properties from a table and returns the widget for chaining.
+
+[View Documentation](https://docs.atomontage.com/api/Sketch#Sketch-Set-table-properties)
+]]
+--- @param properties table
+--- @return Sketch
+function Sketch:Set(properties) end
+
+--[[
+Finds a descendant widget by name. Returns nil if not found.
+
+[View Documentation](https://docs.atomontage.com/api/Sketch#Widget-WidgetByName-string-name)
+]]
+--- @param name string
+--- @return Widget
+function Sketch:WidgetByName(name) end
+
+--[[
+Remove the last finished stroke. Nothing while locked.
+
+[View Documentation](https://docs.atomontage.com/api/Sketch#nil-Undo)
+]]
+--- @return nil
+function Sketch:Undo() end
+
+--[[
+Remove every stroke. Nothing while locked.
+
+[View Documentation](https://docs.atomontage.com/api/Sketch#nil-Clear)
+]]
+--- @return nil
+function Sketch:Clear() end
+
+--[[
+The finished strokes, oldest first: { tool = 'pen'|'arrow', points = { Vec2, ... } } with points in the widget's 0..1 space (x right, y down). An arrow has two points, tail then head.
+
+[View Documentation](https://docs.atomontage.com/api/Sketch#table-GetStrokes)
+]]
+--- @return table
+function Sketch:GetStrokes() end
+
+--[[
 ---
 `Client`
 `Server`
@@ -10044,8 +10508,11 @@ function Shape:Heightfield(t) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -10083,6 +10550,7 @@ function Shape:Heightfield(t) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -10310,6 +10778,15 @@ Texture = {}
 Time = {}
 
 --[[
+Makes the next frame run exactly n fixed updates (default 1, at most 60) whatever the time scale, a paused sim (timeScale 0) included, and gives that frame a deltaTime of n * fixedDeltaTime; timeScale itself stays as it is. For stepping a paused game frame by frame. Each side has its own clock, so call it on the server and on every client; a client that runs in the same process as the server shares the server's clock, and its call is left out so the step is not run twice. Calls in one frame do not add up: the largest n counts.
+
+[View Documentation](https://docs.atomontage.com/api/Time#nil-StepFixed-integer-n)
+]]
+--- @param n integer?
+--- @return nil
+function Time:StepFixed(n) end
+
+--[[
 Calendar date of a moment: now by default, or unixTime (seconds since 1970-01-01 UTC, may be fractional); local time unless utc is true. Returns { year, month = 1-12, day = 1-31, hour = 0-23, minute = 0-59, second = 0-59 (whole seconds, the fraction is dropped), weekday = 1 Monday ... 7 Sunday (ISO, not C's 0 = Sunday), yearDay = 1-366, isDst = whether daylight saving time is in effect, utcOffset = seconds east of UTC of the local zone at that moment (0 when utc is true) }. Each machine uses its own clock and time zone: for a date all players must agree on, compute it on the server and send it to the clients.
 
 [View Documentation](https://docs.atomontage.com/api/Time#table-GetDate-number-unixTime-boolean-utc)
@@ -10430,6 +10907,16 @@ Adds an InterpEdit (Interp curve editor) widget.
 --- @param name string?
 --- @return InterpEdit
 function UI:AddInterpEdit(parent, name) end
+
+--[[
+Adds a Sketch widget: pen strokes and arrows drawn with the pointer over whatever is behind it.
+
+[View Documentation](https://docs.atomontage.com/api/UI#Sketch-AddSketch-Widget-parent-string-name)
+]]
+--- @param parent Widget
+--- @param name string?
+--- @return Sketch
+function UI:AddSketch(parent, name) end
 
 --- @param type string
 --- @param parent Widget
@@ -12360,8 +12847,11 @@ function Vec4i:Dot(other) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -12399,6 +12889,7 @@ function Vec4i:Dot(other) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -13266,6 +13757,14 @@ function VoxelData:GetAABounds() end
 function VoxelData:GetBounds() end
 
 --[[
+Client only (raises an error on the server): how detailed this object was drawn in this client's view, in the last frame it was drawn in. { drawn : boolean (drawn in the last frame; false when out of view, hidden or not streamed in yet), nodes : integer (pieces of it drawn), levelsBehind : number (how many levels of detail the coarsest drawn piece is short of what the view wants; 0 = as detailed as it gets, each level is twice the voxel size), ready : boolean (drawn and levelsBehind under 1), framesAgo : integer (-1 = never drawn) }. A new object starts drawn coarse and refines over frames: poll it, e.g. to wait until an object is at full detail before a screenshot.
+
+[View Documentation](https://docs.atomontage.com/api/VoxelData#table-GetRenderDetail)
+]]
+--- @return table
+function VoxelData:GetRenderDetail() end
+
+--[[
 `Client`
 `Server`
 
@@ -13633,8 +14132,11 @@ function VoxelInspectData:GetColors() end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -13672,6 +14174,7 @@ function VoxelInspectData:GetColors() end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -13772,8 +14275,11 @@ function Widget:WidgetByName(name) end
 --- @field sizing string
 --- @field sizingX string
 --- @field sizingY string
---- @field pos Vec2
---- @field posType string
+--- @field pos Vec2 Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+--- @field posType string Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+--- @field anchor Vec2 posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+--- @field pivot Vec2 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+--- @field noInput boolean If true, the window receives no mouse or keyboard input and cannot be focused.
 --- @field sizePx Vec2 (readonly)
 --- @field posPx Vec2 (readonly)
 --- @field boundsPx Rect (readonly) Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
@@ -13811,6 +14317,7 @@ function Widget:WidgetByName(name) end
 --- @field fontSize number
 --- @field fontBold boolean
 --- @field fontName string
+--- @field font Asset|string A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
 --- @field textAlign Vec2
 --- @field letterSpacing number Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
 --- @field outline boolean
@@ -13880,7 +14387,7 @@ function Widget:WidgetByName(name) end
 --- @field stayOnTop boolean
 --- @field relativeTo string
 --- @field resizable boolean
---- @field noInput boolean
+--- @field noInput boolean If true, the window receives no mouse or keyboard input and cannot be focused.
 --- @field borders string
 --- @field enableShadow boolean
 --- @field frameBufferActive boolean (readonly) True while this window is being shown from its window cache (see frameBuffer) instead of drawn directly.
@@ -13906,6 +14413,162 @@ function Window:IsPopup() end
 --- @param percent Vec2?
 --- @return nil
 function Window:PlaceAtPercent(percent) end
+
+--[[
+`Client`
+`Server`
+
+[View Documentation](https://docs.atomontage.com/api/smath)
+]]
+--- @class smath
+smath = {}
+
+--[[
+Sine, as math.sin. All smath functions work on plain numbers (computed as the shape computes them) and inside a formula for sh:Displace(fn), sh:Warp(fn), sh:Modify(fn) and Shape.Field, where x, y, z (and Modify's d) are stand-ins that record the calculation once: a formula uses arithmetic (+ - * / % unary -, ^ with a whole exponent 0 to 16), smath, Noise:Get and math's sin, cos, abs, min, max, sqrt, floor, ceil and atan (inside the function they record as smath's do; one kept in a local before it does not), never <, <=, ==, if, and, or on a coordinate (it is recorded without branches: choose with min, max, clamp, smoothstep, mix).
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-sin-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:sin(x) end
+
+--[[
+Cosine, as math.cos.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-cos-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:cos(x) end
+
+--[[
+Absolute value.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-abs-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:abs(x) end
+
+--[[
+The smallest of the arguments (any number of them).
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-min-number-a-number-b)
+]]
+--- @param a number
+--- @param b number
+--- @return number
+function smath:min(a, b) end
+
+--[[
+The largest of the arguments (any number of them).
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-max-number-a-number-b)
+]]
+--- @param a number
+--- @param b number
+--- @return number
+function smath:max(a, b) end
+
+--[[
+x limited to lo..hi: min(max(x, lo), hi).
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-clamp-number-x-number-lo-number-hi)
+]]
+--- @param x number
+--- @param lo number
+--- @param hi number
+--- @return number
+function smath:clamp(x, lo, hi) end
+
+--[[
+a + (b - a) * t: a at t = 0, b at t = 1.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-mix-number-a-number-b-number-t)
+]]
+--- @param a number
+--- @param b number
+--- @param t number
+--- @return number
+function smath:mix(a, b, t) end
+
+--[[
+0 below e0, 1 above e1, an S-curve between (GLSL's smoothstep).
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-smoothstep-number-e0-number-e1-number-x)
+]]
+--- @param e0 number
+--- @param e1 number
+--- @param x number
+--- @return number
+function smath:smoothstep(e0, e1, x) end
+
+--[[
+Square root. In a formula its argument must stay above 0 where the shape is (its slope has no bound at 0): for a distance use smath.length.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-sqrt-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:sqrt(x) end
+
+--[[
+sqrt(x^2 + y^2 (+ z^2)): a distance, with slope 1 everywhere.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-length-number-x-number-y-number-z)
+]]
+--- @param x number
+--- @param y number
+--- @param z number?
+--- @return number
+function smath:length(x, y, z) end
+
+--[[
+The angle of (x, y), -pi to pi, as math.atan(y, x) (x 1 when left out). In a formula the engine bounds it only away from its axis (0, 0) and from the negative x axis, where the angle jumps: elsewhere state the bound with opts.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-atan-number-y-number-x)
+]]
+--- @param y number
+--- @param x number?
+--- @return number
+function smath:atan(y, x) end
+
+--[[
+A triangle wave of period 1: 0 at whole numbers, 1 halfway between, straight in between (slope 2), continuous.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-tri-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:tri(x) end
+
+--[[
+The whole number at or below x. It jumps, so a formula with it needs its bound stated (opts.maxSlope, opts.maxStretch).
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-floor-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:floor(x) end
+
+--[[
+x - floor(x), 0 to 1. It jumps, so a formula with it needs its bound stated.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-fract-number-x)
+]]
+--- @param x number
+--- @return number
+function smath:fract(x) end
+
+--[[
+a % b as Lua computes it (the sign of b). It jumps, so a formula with it needs its bound stated.
+
+[View Documentation](https://docs.atomontage.com/api/smath#number-mod-number-a-number-b)
+]]
+--- @param a number
+--- @param b number
+--- @return number
+function smath:mod(a, b) end
 
 --[[
 `Client`
@@ -14541,6 +15204,7 @@ UIPosType = {
 	Inline = 0,
 	Percent = 2,
 	Fixed = 1,
+	Absolute = 3,
 }
 
 --- @enum UIPropertyMode

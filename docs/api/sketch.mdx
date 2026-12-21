@@ -1,0 +1,413 @@
+---
+title: Sketch
+id: Sketch
+---
+`Client`
+`Server`
+
+## Methods
+
+### Sketch Set(table properties) {#Sketch-Set-table-properties}
+Sets widget properties from a table and returns the widget for chaining.
+
+### Widget WidgetByName(string name) {#Widget-WidgetByName-string-name}
+Finds a descendant widget by name. Returns nil if not found.
+
+### nil Undo() {#nil-Undo}
+Remove the last finished stroke. Nothing while locked.
+
+### nil Clear() {#nil-Clear}
+Remove every stroke. Nothing while locked.
+
+### table GetStrokes() {#table-GetStrokes}
+The finished strokes, oldest first: &#123; tool = 'pen'|'arrow', points = &#123; Vec2, ... &#125; &#125; with points in the widget's 0..1 space (x right, y down). An arrow has two points, tail then head.
+
+## Properties
+
+### string type {#string-type}
+Widget type name (e.g. 'Button', 'Panel').
+
+### integer id {#integer-id}
+Unique widget ID.
+
+### boolean isDestroyed {#boolean-isDestroyed}
+True if the widget has been destroyed. Safe to read on a dead widget (every other property throws).
+
+### Widget parent {#Widget-parent}
+Parent widget, or nil if at root.
+
+### Window window {#Window-window}
+Owning Window widget.
+
+### table children {#table-children}
+Array of child widgets.
+
+### integer childCount {#integer-childCount}
+Number of direct children.
+
+### boolean hasChildren {#boolean-hasChildren}
+True if the widget has any children.
+
+### Widget next {#Widget-next}
+Next sibling widget.
+
+### Widget prev {#Widget-prev}
+Previous sibling widget.
+
+### boolean isWindow {#boolean-isWindow}
+True if this widget is a Window.
+
+### boolean isContainer {#boolean-isContainer}
+True if this widget is a container (Panel/Window).
+
+### boolean isSelected {#boolean-isSelected}
+True if this widget is currently selected in the editor.
+
+### boolean hasFocusWithin {#boolean-hasFocusWithin}
+True if this widget or any widget inside it has the focus (UI:GetFocusedWidget) - CSS :focus-within. It is the parent chain a key bubbles along, so on a window it says whether keys reach the window's onKeyDownEx; the one exception is a focused Inputbox inside, which keeps the keys typed into it. A menu holding the keyboard can check it every frame and call UI:FocusWidget only when it is false (re-focusing unconditionally breaks clicks: a press only fires on the widget that still has the focus when it is released).
+
+### string name {#string-name}
+Widget name, used for lookup via WidgetByName.
+
+### string tooltip {#string-tooltip}
+Tooltip text shown after hovering for one second. Empty string disables the tooltip.
+
+### string tooltipTitle {#string-tooltipTitle}
+Optional tooltip title line, shown bold and slightly larger above the tooltip text (which renders gray when a title is set).
+
+### boolean visible {#boolean-visible}
+Whether the widget is visible.
+
+### boolean enabled {#boolean-enabled}
+Whether the widget is interactive.
+
+### Vec2 size {#Vec2-size}
+Widget size in current sizing units.
+
+### string sizing {#string-sizing}
+Write-only shorthand for sizingX/Y: '%', 'px', 'bc', 'r', or two values like 'px, %'.
+
+### string sizingX {#string-sizingX}
+Horizontal sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
+
+### string sizingY {#string-sizingY}
+Vertical sizing mode: '%' = percent, 'px' = units, 'bc' = by content, 'r'/'ratio' = ratio of the other axis (uses the size value as a percent).
+
+### Vec2 pos {#Vec2-pos}
+Widget position, in UI units. posType 'absolute': an offset from the anchor point, right and down positive (Vec2(-4, -4) with anchor Vec2(1, 1): 4 units in from the bottom-right corner).
+
+### string posType {#string-posType}
+Position mode, as CSS position: 'inline' (default) = in the flow of its parent's children; 'absolute' = taken out of the flow and placed in its parent's box by anchor, pivot and pos, drawn over its in-flow siblings and never sizing a by-content parent (badges, corner marks, overlays); 'fixed' = a top-level window placed on the screen (its relativeTo frame), '%' = a top-level window centred on a percent point. 'fixed' or '%' on a child widget is the old absolute placement: it still works and prints a deprecation warning.
+
+### Vec2 anchor {#Vec2-anchor}
+posType 'absolute': the point of the parent's box the widget is placed at, 0..1 per axis, padding included (CSS's padding box): Vec2(0, 0) top left (default), Vec2(1, 1) bottom right, Vec2(0.5, 0.5) centre.
+
+### Vec2 pivot {#Vec2-pivot}
+posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
+
+### boolean noInput {#boolean-noInput}
+The pointer passes through this widget and its children to what is under them (CSS pointer-events: none): a mark drawn over a button leaves the button its hover, press and tooltip. Default false. (On a Window: the window takes no mouse or keyboard input.)
+
+### Vec2 sizePx {#Vec2-sizePx}
+Computed rendered size in screen pixels (post-layout, pixel-snapped). size/sizing are the inputs; this is what layout produced. Reflects the last layout pass - reads 0 before a new widget's first layout.
+
+### Vec2 posPx {#Vec2-posPx}
+Computed ABSOLUTE screen position of the top-left corner in pixels (same space as Client:GetWindowSize and mouse coords). Reflects the last layout pass.
+
+### Rect boundsPx {#Rect-boundsPx}
+Where the widget is DRAWN, in the same screen pixels as posPx: the axis-aligned box around its rect after the paint transforms (translate, scale, rotation) of it and every ancestor. posPx/sizePx are where layout put it and ignore those transforms; anchor popups and overlays to this instead. Equal to posPx/sizePx when nothing is transformed.
+
+### string overflow {#string-overflow}
+Overflow mode: 'Hidden' (default, children past the row edge are clipped) or 'Wrap' (children flow-wrap to the next line, CSS flex-wrap).
+
+### boolean endLine {#boolean-endLine}
+If true, forces a line break after this widget in flow layout.
+
+### integer siblingIndex {#integer-siblingIndex}
+Zero-based index among siblings; assign to reorder.
+
+### Vec2 padding {#Vec2-padding}
+Inner padding between border and children.
+
+### string paddingMode {#string-paddingMode}
+Padding inheritance: 'Default', 'Inherit', 'Override'.
+
+### number rounding {#number-rounding}
+Corner rounding radius.
+
+### string roundingMode {#string-roundingMode}
+Rounding inheritance: 'Default', 'Inherit', 'Override'.
+
+### string cornerShape {#string-cornerShape}
+Corner CURVE, independent of its size - CSS `corner-shape`. `rounding` sets how big a corner is, this sets which curve fills it, and like CSS it does nothing when rounding is 0. Values: 'round' (default, a circular arc), 'squircle' (iOS-style, curvature-continuous - no visible seam where the straight edge meets the arc), 'bevel' (straight cut), 'scoop'/'notch' (concave), 'square', or superellipse(k) / a bare number (k=1 round, 2 squircle, 0 bevel, &lt;0 concave; the exponent is 2^k). Accepts 1-4 values like border-radius: one for all, or 'TL TR BR BL' clockwise. Reads back canonicalised. Squircles pay off at LARGE radii - on a 4px button corner the difference is invisible, and rounding=1000 only gives a true circle at 'round'.
+
+### integer roundCorners {#integer-roundCorners}
+Bitmask of which corners round when rounding>0: TL=1, TR=2, BR=4, BL=8 (default 15=all, 0=none). Combine for sides: left=9, right=6, top=3, bottom=12. On/off only — every rounded corner shares the same radius (no per-corner radius). For segmented controls / grouped buttons / flat-edge cards.
+
+### boolean glyphFade {#boolean-glyphFade}
+If false, this widget's icon/glyph colour changes are instant (no hover/state fade). Default true. Set false on dense list/tree rows to avoid fade lag while scrubbing.
+
+### Vec2 margin {#Vec2-margin}
+Outer margin around this widget.
+
+### string marginMode {#string-marginMode}
+Margin inheritance: 'Default', 'Inherit', 'Override'.
+
+### Vec2 gap {#Vec2-gap}
+Spacing inserted between this widget's children (x = between siblings in a line, y = between lines). Accounts for % sizing.
+
+### Vec2 translate {#Vec2-translate}
+Paint-time offset applied to this widget and its whole subtree, in LOGICAL units like pos/size/margin (so an animation travels the same proportion at any UI Scale). Does NOT affect layout: nothing reflows, siblings do not move, and sizePx/posPx are unchanged - use it for animation, and pos/margin for placement. Clicks follow the offset. Default (0,0).
+
+### Vec2 scale {#Vec2-scale}
+Paint-time scale of this widget and its whole subtree, pivoting on transformOrigin. Does NOT affect layout (see translate). Text is MTSDF so it stays sharp at any scale. Clicks follow the scale. Default (1,1).
+
+### number rotation {#number-rotation}
+Paint-time rotation of this widget and its whole subtree, in degrees, clockwise on screen, pivoting on transformOrigin. Applied after scale and before translate. Does NOT affect layout (see translate). Children, text and the widget's own clip turn with it, and clicks follow the rotation. Default 0.
+
+### Vec2 transformOrigin {#Vec2-transformOrigin}
+Pivot for scale and rotation, normalised inside the widget's rect: (0.5,0.5) = centre (default), (0,0) = top-left, (1,1) = bottom-right.
+
+### Vec2 scaleOrigin {#Vec2-scaleOrigin}
+Deprecated: use transformOrigin. The same value under its old name, kept so existing scripts run.
+
+### number opacity {#number-opacity}
+0..1 paint-time opacity for this widget and its whole subtree, multiplied into every colour at composite time. Inherits multiplicatively through nested widgets. Default 1.
+
+### string alignItems {#string-alignItems}
+Cross-axis alignment of children (flexbox align-items): 'start'|'center'|'end'|'stretch'. Default 'start'.
+
+### string alignSelf {#string-alignSelf}
+This child's own cross-axis override (flexbox align-self): 'auto'|'start'|'center'|'end'|'stretch'. Default 'auto' = use parent's alignItems.
+
+### string justifyContent {#string-justifyContent}
+Main-axis distribution of children (flexbox justify-content): 'start'|'center'|'end'|'space-between'|'space-around'. Default 'start'.
+
+### Vec2 mp {#Vec2-mp}
+Write-only: sets both margin and padding to the same value.
+
+### boolean bgFrame {#boolean-bgFrame}
+Whether to draw the background frame.
+
+### string cursor {#string-cursor}
+Runtime mouse cursor override: 'auto' (widget default), 'ew-resize', or 'ns-resize'. Kept while the widget is pressed, including outside its bounds.
+
+### boolean dragHighlight {#boolean-dragHighlight}
+Whether the engine paints its built-in drag-over highlight on this widget (a halo just outside the rect, in the config hover color, as thick as the widget's resolved rounding). Default true. Set false on a drop target that styles its own drop state, so the two do not stack into what looks like a rendering artifact.
+
+### boolean dragPreviewCentered {#boolean-dragPreviewCentered}
+Whether the drag preview (picture or name plate) sits centred on the pointer while a drag is over this drop target, instead of below-right of the cursor. Default false. Set true on a surface where the pointer is the drop spot, such as the 3D viewport, so the preview stands where the dropped thing will land.
+
+### Color bgColor {#Color-bgColor}
+Background color.
+
+### Color borderColor {#Color-borderColor}
+Border color. Decides whether an outline is drawn at all; borderWidth only sets how thick.
+
+### number borderWidth {#number-borderWidth}
+Outline thickness in UI units (default 1). Drawn INWARD from the widget's edge like a CSS border, so it never changes layout or the widget's size, and it does NOT inset children - add padding if you want clearance. The inner corner radius is the outer radius minus this width, floored at 0 (CSS's rule). Floored at one physical pixel so a hairline never fades out at a low UI scale; 0 = no outline.
+
+### Color textColor {#Color-textColor}
+Text color.
+
+### number fontSize {#number-fontSize}
+Font size override; 0 = use theme default.
+
+### boolean fontBold {#boolean-fontBold}
+If true, use bold font (the game font's bold one for "game").
+
+### string fontName {#string-fontName}
+Font role: "" or "ui" = the editor font (Inter), "game" = the font the game chose (Client:SetGameFont; Inter until then).
+
+### Asset|string font {#Assetstring-font}
+A FontFile Asset to draw with, or a font role ("ui" / "game", as fontName); nil = the default. Reads back the asset, nil for a role.
+
+### Vec2 textAlign {#Vec2-textAlign}
+Text alignment: x 0=left 0.5=center 1=right, y 0=top 0.5=center 1=bottom.
+
+### number letterSpacing {#number-letterSpacing}
+Extra space after every character of this widget's text, the last one included (CSS letter-spacing), in logical units like size/pos (scaled by UI Scale). Default 0; negative tightens. Counts in the text's measured size, wrapping and caret placement.
+
+### boolean outline {#boolean-outline}
+Draw a coloured outline behind this widget's text (one edge-biased MTSDF pass, not shifted copies). Default false.
+
+### Color outlineColor {#Color-outlineColor}
+Outline colour. Default black.
+
+### number outlineWidth {#number-outlineWidth}
+Outline thickness in SCREEN pixels (not logical units - don't divide by UI Scale). Default 2; capped at half the font's SDF range. A content-sized widget grows by the outline's (and shadow's) reach, so it is never clipped.
+
+### Color outline2Color {#Color-outline2Color}
+Colour of the optional second, outer outline ring. Default black.
+
+### number outline2Width {#number-outline2Width}
+Width of the second (outer) outline ring in screen px; 0 = no second ring (default). Drawn behind the first, so make it wider than outlineWidth for a double-outline look.
+
+### boolean effectOutline {#boolean-effectOutline}
+If true, the `fx` domain-warp and reveal effects are applied to the shadow and outline passes as well, so the whole glyph warps together instead of the fill sliding off a static outline. Shape/shading (cornerRound, bevel) and pattern stay fill-only. Default false.
+
+### boolean shadow {#boolean-shadow}
+Draw a soft drop shadow behind this widget's text. Default false.
+
+### Color shadowColor {#Color-shadowColor}
+Shadow colour. Default black at ~63% alpha.
+
+### Vec2 shadowOffset {#Vec2-shadowOffset}
+Shadow offset in SCREEN pixels (not logical units). Default (2,2).
+
+### number shadowSoftness {#number-shadowSoftness}
+Shadow fade reach in SCREEN pixels outside the glyph edge. Default 2; 0 = a hard offset copy.
+
+### number weight {#number-weight}
+Fill edge dilation in SCREEN pixels: positive = bolder, negative = thinner. Default 0. Faux-bold/thin without swapping the font face.
+
+### table fx {#table-fx}
+Grouped niche MTSDF text effects (write-only; unlisted keys reset to default, so `fx = {...}` sets the complete warp state; nil clears all). Fields, all 0..1 unless noted: cornerRound, bevel, bevelLight (light azimuth 0..2pi), melt, glitch, bend, twist, wave, hollow; reveal = &#123; amount, mask='noise'|'linear'|'radial', param, edge &#125;; pattern = &#123; kind='halftone'|'dither'|'contour', scale, angle &#125;. See the FX Playground editor tool.
+
+### table fill {#table-fill}
+Write-only 2-color fill gradient: &#123; top=Color, bottom=Color, along='y'|'x' &#125;.
+
+### table layers {#table-layers}
+Array of stacked text layers, each &#123; d=dilate, soft=glow, hollow=hollowness (0 solid..1 thin tube), off=Vec2 shadow offset, color=, colorBottom=, along='y'|'x' &#125;. When set, the layer stack REPLACES the base fill/outline/shadow.
+
+### boolean pixelSnap {#boolean-pixelSnap}
+Whether this widget's layout is snapped to whole pixels. Default true; set false on smoothly animated widgets so sub-pixel motion doesn't jitter.
+
+### boolean ellipsis {#boolean-ellipsis}
+Truncate overflowing single-line text with '…': whole characters go from the end and the '…' follows the last one kept, styled like the text. Not while a caret shows (an Inputbox being edited scrolls instead). Hovering truncated text shows it whole in a tooltip, unless the widget has a tooltip of its own. Default true; false lets the text overflow freely.
+
+### boolean truncated {#boolean-truncated}
+True while the widget's text is shown cut short: ellipsized, or cut to maxLines. Decided when the text is drawn, so it reads false until the widget's first draw.
+
+### integer intVar {#integer-intVar}
+General-purpose integer tag for Lua use.
+
+### boolean showNoValue {#boolean-showNoValue}
+If true, the widget displays an indeterminate / no-value state.
+
+### fun(widget:Widget, ...) onHoverEx {#fun-widgetWidget-onHoverEx}
+Lua function called when the mouse enters the widget. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onHoverEndEx {#fun-widgetWidget-onHoverEndEx}
+Lua function called when the mouse leaves the widget. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onFocusEx {#fun-widgetWidget-onFocusEx}
+Lua function called when the widget gains keyboard focus. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onFocusEndEx {#fun-widgetWidget-onFocusEndEx}
+Lua function called when the widget loses keyboard focus. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onPressStartEx {#fun-widgetWidget-onPressStartEx}
+Lua function called when a press begins. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onPressCancelEx {#fun-widgetWidget-onPressCancelEx}
+Lua function called when a press is canceled. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onPressEx {#fun-widgetWidget-onPressEx}
+Lua function called when the widget is clicked. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, ...) onRightPressEx {#fun-widgetWidget-onRightPressEx}
+Lua function called when the widget is right-clicked. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, button:integer, pos:Vec2) onAuxPressEx {#fun-widgetWidget-buttoninteger-posVec2-onAuxPressEx}
+Lua function called when a mouse button other than left and right is clicked on the widget: 2 = middle, 4 and 5 = the side buttons (back, forward). Fires on the release over the widget, as onRightPressEx does. Receives the widget, the button and the position (screen px).
+
+### fun(widget:Widget, ...) onMouseMoveEx {#fun-widgetWidget-onMouseMoveEx}
+Lua function called when the mouse moves over the widget while pressed. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, key:string):boolean? onKeyDownEx {#fun-widgetWidget-keystringboolean-onKeyDownEx}
+Lua function called on key-down while the widget or one of its children is focused: the key goes to the focused widget, then bubbles up its parents. Receives this widget and the key name, spelled as in Input:KeyDown ("Return", "Escape", "A"). Return true when the key is handled: it stops bubbling, the editor keyboard shortcut on that key does not fire (F2 on a focused list row is the row's, not Toggle Editor UI), and a handled Escape no longer drops the keyboard focus. Keys typed into a text field stay with that field.
+
+### fun(widget:Widget, key:string):boolean? onKeyUpEx {#fun-widgetWidget-keystringboolean-onKeyUpEx}
+Lua function called on key-up while the widget or one of its children is focused; bubbles like onKeyDownEx. Receives this widget and the key name, spelled as in Input:KeyDown. Return true when the key is handled: it stops bubbling.
+
+### fun(widget:Widget, delta:number, precise:boolean):boolean? onMouseWheelEx {#fun-widgetWidget-deltanumber-precisebooleanboolean-onMouseWheelEx}
+Lua function called when the mouse wheel turns over the widget or one of its children: the wheel goes to the hovered widget, then bubbles up its parents. At each widget this handler runs before the widget's own scrolling (a scroll container's), so it can replace it. delta is the vertical wheel movement in notches, as the wheel field of Input:GetEvents: +1 per notch away from the user (scroll up), -1 towards; a trackpad or high-resolution wheel sends fractions, so keep them rather than rounding. The OS scroll direction setting applies as for scroll containers. precise is true for continuous scrolling the OS reports in points rather than notches (macOS trackpad and Magic Mouse; then 1 delta is 10 points): apply it 1:1, without a smooth ease. It is false on other platforms, whose fractional deltas still arrive in delta. Horizontal-only scrolling does not call it. Return true when the wheel is handled: it stops bubbling, and a scroll container on the way up (this widget's own included) does not scroll. A wheel over the UI never reaches the game, handled or not. Not called on a disabled widget.
+
+### fun(widget:Widget, ...) onValueChangeEx {#fun-widgetWidget-onValueChangeEx}
+Lua function called when the widget's value changes via user interaction. Receives the widget and event-specific arguments.
+
+### fun(widget:Widget, value:any, oldValue:any) onValueCommitEx {#fun-widgetWidget-valueany-oldValueany-onValueCommitEx}
+Lua function called once when an edit gesture finishes (scrub released, typed edit confirmed) and the value differs from the gesture start. Receives the widget, the committed value and the value from before the gesture — e.g. for one-step undo.
+
+### fun(widget:Widget):any onDragStartEx {#fun-widgetWidgetany-onDragStartEx}
+Lua function called when a drag operation starts on this widget. Return the drag payload (Object, ServerObject, string, ...) to start a drag, plus optionally a second return value with a table of payloads; return nil to not start one.
+
+### fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean? onDragOverEx {#fun-widgetWidget-varany-varListtable-posVec2boolean-onDragOverEx}
+Lua function called when another widget is dragged over this one. var/varList = the dragged payload(s), pos = position within the widget (0..1). Return false to reject the drop; anything else accepts.
+
+### fun(widget:Widget) onDragLeaveEx {#fun-widgetWidget-onDragLeaveEx}
+Lua function called when a dragged widget leaves this one.
+
+### fun(widget:Widget, var:any, varList:table, pos:Vec2):boolean? onDragEndEx {#fun-widgetWidget-varany-varListtable-posVec2boolean-onDragEndEx}
+Lua function called when a drag is dropped on this widget (only if onDragOverEx accepted). var/varList = the dropped payload(s), pos = position within the widget (0..1). Return false to reject the drop.
+
+### fun(widget:Widget, active:boolean, var:any, varList:table) onDragSessionEx {#fun-widgetWidget-activeboolean-varany-varListtable-onDragSessionEx}
+Lua function called on every drop target (any widget with onDragOver wired) when a drag STARTS anywhere (active=true) and when it ends (active=false) - unlike onDragOver, which only fires once the cursor is already over this widget. Use it to show the widget as an available target for a payload it would accept: test var the same way onDragOverEx does. Fires on every exit path, including a cancelled drag, so the 'available' look always gets cleared.
+
+### string onPress {#string-onPress}
+Name of the window-script function called when the widget is clicked (use onPressEx to assign a Lua function directly).
+
+### string onPressStart {#string-onPressStart}
+Name of the window-script function called when a press begins.
+
+### string onPressCancel {#string-onPressCancel}
+Name of the window-script function called when a press is canceled.
+
+### string onMouseMove {#string-onMouseMove}
+Name of the window-script function called when the mouse moves over the widget while pressed.
+
+### string onHover {#string-onHover}
+Name of the window-script function called when the mouse enters the widget.
+
+### string onHoverEnd {#string-onHoverEnd}
+Name of the window-script function called when the mouse leaves the widget.
+
+### string onFocus {#string-onFocus}
+Name of the window-script function called when the widget gains keyboard focus.
+
+### string onFocusEnd {#string-onFocusEnd}
+Name of the window-script function called when the widget loses keyboard focus.
+
+### string onKeyDown {#string-onKeyDown}
+Name of the window-script function called on key-down while the widget or one of its children is focused (bubbles like onKeyDownEx). Receives (widget, key), the key name spelled as in Input:KeyDown; returning true marks the key handled (stops bubbling and the editor shortcut on that key).
+
+### string onKeyUp {#string-onKeyUp}
+Name of the window-script function called on key-up while the widget or one of its children is focused (bubbles like onKeyUpEx). Receives (widget, key), the key name spelled as in Input:KeyDown; returning true marks the key handled.
+
+### string onValueChange {#string-onValueChange}
+Name of the window-script function called when the widget's value changes via user interaction.
+
+### string onValueCommit {#string-onValueCommit}
+Name of the window-script function called once when an edit gesture finishes with a changed value (see onValueCommitEx). Receives (widget, value, oldValue).
+
+### string onDragStart {#string-onDragStart}
+Name of the window-script function called when a drag operation starts on this widget.
+
+### string onDragOver {#string-onDragOver}
+Name of the window-script function called when another widget is dragged over this one.
+
+### string onDragLeave {#string-onDragLeave}
+Name of the window-script function called when a dragged widget leaves this one.
+
+### string onDragEnd {#string-onDragEnd}
+Name of the window-script function called when a drag operation ends.
+
+### string tool {#string-tool}
+'pen' (freehand) or 'arrow' (press at the tail, release at the head). Applies to the next stroke.
+
+### integer strokeCount {#integer-strokeCount}
+Finished strokes (read only). At most 60; further presses draw nothing.
+
+### boolean drawing {#boolean-drawing}
+A stroke is under the pointer right now (read only).
+
+### boolean locked {#boolean-locked}
+Frozen while a picture of it is being taken: setting it ends the stroke under the pointer (kept), and until it is cleared presses draw nothing and Undo/Clear do nothing.
+
+### number inkWidth {#number-inkWidth}
+Ink width in UI units (1..40, default 4). A dark outline is drawn around it.
+
+### Color inkColor {#Color-inkColor}
+Ink colour (default a bright yellow).
+

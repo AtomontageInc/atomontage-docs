@@ -7,6 +7,9 @@ id: Time
 
 ## Methods
 
+### nil StepFixed(integer? n) {#nil-StepFixed-integer-n}
+Makes the next frame run exactly n fixed updates (default 1, at most 60) whatever the time scale, a paused sim (timeScale 0) included, and gives that frame a deltaTime of n * fixedDeltaTime; timeScale itself stays as it is. For stepping a paused game frame by frame. Each side has its own clock, so call it on the server and on every client; a client that runs in the same process as the server shares the server's clock, and its call is left out so the step is not run twice. Calls in one frame do not add up: the largest n counts.
+
 ### table GetDate(number? unixTime, boolean? utc) {#table-GetDate-number-unixTime-boolean-utc}
 Calendar date of a moment: now by default, or unixTime (seconds since 1970-01-01 UTC, may be fractional); local time unless utc is true. Returns &#123; year, month = 1-12, day = 1-31, hour = 0-23, minute = 0-59, second = 0-59 (whole seconds, the fraction is dropped), weekday = 1 Monday ... 7 Sunday (ISO, not C's 0 = Sunday), yearDay = 1-366, isDst = whether daylight saving time is in effect, utcOffset = seconds east of UTC of the local zone at that moment (0 when utc is true) &#125;. Each machine uses its own clock and time zone: for a date all players must agree on, compute it on the server and send it to the clients.
 

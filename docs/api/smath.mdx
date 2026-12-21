@@ -1,0 +1,54 @@
+---
+title: Smath
+id: Smath
+---
+`Client`
+`Server`
+
+## Methods
+
+### number sin(number x) {#number-sin-number-x}
+Sine, as math.sin. All smath functions work on plain numbers (computed as the shape computes them) and inside a formula for sh:Displace(fn), sh:Warp(fn), sh:Modify(fn) and Shape.Field, where x, y, z (and Modify's d) are stand-ins that record the calculation once: a formula uses arithmetic (+ - * / % unary -, ^ with a whole exponent 0 to 16), smath, Noise:Get and math's sin, cos, abs, min, max, sqrt, floor, ceil and atan (inside the function they record as smath's do; one kept in a local before it does not), never &lt;, &lt;=, ==, if, and, or on a coordinate (it is recorded without branches: choose with min, max, clamp, smoothstep, mix).
+
+### number cos(number x) {#number-cos-number-x}
+Cosine, as math.cos.
+
+### number abs(number x) {#number-abs-number-x}
+Absolute value.
+
+### number min(number a, number b) {#number-min-number-a-number-b}
+The smallest of the arguments (any number of them).
+
+### number max(number a, number b) {#number-max-number-a-number-b}
+The largest of the arguments (any number of them).
+
+### number clamp(number x, number lo, number hi) {#number-clamp-number-x-number-lo-number-hi}
+x limited to lo..hi: min(max(x, lo), hi).
+
+### number mix(number a, number b, number t) {#number-mix-number-a-number-b-number-t}
+a + (b - a) * t: a at t = 0, b at t = 1.
+
+### number smoothstep(number e0, number e1, number x) {#number-smoothstep-number-e0-number-e1-number-x}
+0 below e0, 1 above e1, an S-curve between (GLSL's smoothstep).
+
+### number sqrt(number x) {#number-sqrt-number-x}
+Square root. In a formula its argument must stay above 0 where the shape is (its slope has no bound at 0): for a distance use smath.length.
+
+### number length(number x, number y, number? z) {#number-length-number-x-number-y-number-z}
+sqrt(x^2 + y^2 (+ z^2)): a distance, with slope 1 everywhere.
+
+### number atan(number y, number? x) {#number-atan-number-y-number-x}
+The angle of (x, y), -pi to pi, as math.atan(y, x) (x 1 when left out). In a formula the engine bounds it only away from its axis (0, 0) and from the negative x axis, where the angle jumps: elsewhere state the bound with opts.
+
+### number tri(number x) {#number-tri-number-x}
+A triangle wave of period 1: 0 at whole numbers, 1 halfway between, straight in between (slope 2), continuous.
+
+### number floor(number x) {#number-floor-number-x}
+The whole number at or below x. It jumps, so a formula with it needs its bound stated (opts.maxSlope, opts.maxStretch).
+
+### number fract(number x) {#number-fract-number-x}
+x - floor(x), 0 to 1. It jumps, so a formula with it needs its bound stated.
+
+### number mod(number a, number b) {#number-mod-number-a-number-b}
+a % b as Lua computes it (the sign of b). It jumps, so a formula with it needs its bound stated.
+
