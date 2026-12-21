@@ -14387,7 +14387,6 @@ function Widget:WidgetByName(name) end
 --- @field stayOnTop boolean
 --- @field relativeTo string
 --- @field resizable boolean
---- @field noInput boolean If true, the window receives no mouse or keyboard input and cannot be focused.
 --- @field borders string
 --- @field enableShadow boolean
 --- @field frameBufferActive boolean (readonly) True while this window is being shown from its window cache (see frameBuffer) instead of drawn directly.
