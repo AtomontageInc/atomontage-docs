@@ -80,7 +80,7 @@ posType 'absolute': the point of the parent's box the widget is placed at, 0..1 
 posType 'absolute': the point of the widget that lands on the anchor, 0..1 per axis. Follows anchor until set, so anchor = Vec2(1, 1) alone puts the widget's bottom-right corner in the parent's: inside it, not hanging off.
 
 ### boolean noInput {#boolean-noInput}
-If true, the window receives no mouse or keyboard input and cannot be focused.
+The widget and its children take no input (CSS pointer-events: none): the pointer passes through them to what is under them, and they are never focused, by a click or by Tab, so no keys reach them either. A mark drawn over a button leaves the button its hover, press and tooltip; a window with noInput lets clicks through to the windows and the world behind it. Default false.
 
 ### Vec2 sizePx {#Vec2-sizePx}
 
